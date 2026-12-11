@@ -1,0 +1,173 @@
+"""SQLite storage: stores (one per Telegram owner) and the questions we handled."""
+from __future__ import annotations
+
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS stores (
+    owner_id        INTEGER PRIMARY KEY,          -- Telegram user id (also the private chat id)
+    owner_name      TEXT NOT NULL DEFAULT '',
+    store_name      TEXT NOT NULL DEFAULT '',
+    seller_id       TEXT NOT NULL DEFAULT '',
+    api_key_enc     TEXT NOT NULL DEFAULT '',
+    api_secret_enc  TEXT NOT NULL DEFAULT '',
+    mode            TEXT NOT NULL DEFAULT 'approve',  -- approve | auto
+    rules           TEXT NOT NULL DEFAULT '',     -- shipping, returns, warranty... written by the seller
+    tone            TEXT NOT NULL DEFAULT '',
+    signature       TEXT NOT NULL DEFAULT '',
+    active          INTEGER NOT NULL DEFAULT 0,
+    chat_ready      INTEGER NOT NULL DEFAULT 0,   -- owner pressed /start, so the bot may message them
+    trial_until     INTEGER NOT NULL DEFAULT 0,
+    paid_until      INTEGER NOT NULL DEFAULT 0,
+    expiry_notified INTEGER NOT NULL DEFAULT 0,
+    last_poll       INTEGER NOT NULL DEFAULT 0,
+    last_error      TEXT NOT NULL DEFAULT '',
+    created_at      INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS questions (
+    id              INTEGER NOT NULL,             -- Trendyol question id
+    owner_id        INTEGER NOT NULL,
+    text            TEXT NOT NULL,
+    product_name    TEXT NOT NULL DEFAULT '',
+    product_main_id TEXT NOT NULL DEFAULT '',
+    web_url         TEXT NOT NULL DEFAULT '',
+    asked_at        INTEGER NOT NULL DEFAULT 0,
+    draft           TEXT NOT NULL DEFAULT '',
+    confident       INTEGER NOT NULL DEFAULT 0,
+    note            TEXT NOT NULL DEFAULT '',     -- why it needs the seller
+    status          TEXT NOT NULL,                -- pending | auto_answered | answered | skipped | failed
+    final_answer    TEXT NOT NULL DEFAULT '',
+    tg_message_id   INTEGER NOT NULL DEFAULT 0,
+    error           TEXT NOT NULL DEFAULT '',
+    created_at      INTEGER NOT NULL,
+    updated_at      INTEGER NOT NULL,
+    PRIMARY KEY (owner_id, id)
+);
+CREATE TABLE IF NOT EXISTS edits (
+    owner_id        INTEGER PRIMARY KEY,          -- the question this owner is rewriting right now
+    question_id     INTEGER NOT NULL,
+    created_at      INTEGER NOT NULL
+);
+"""
+
+EDITABLE = ("store_name", "mode", "rules", "tone", "signature")
+
+
+class Store:
+    def __init__(self, path: str):
+        if path != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db.row_factory = sqlite3.Row
+        self._lock = threading.Lock()
+        with self._lock:
+            self._db.executescript(SCHEMA)
+
+    def _one(self, sql: str, args=()) -> dict | None:
+        with self._lock:
+            row = self._db.execute(sql, args).fetchone()
+        return dict(row) if row else None
+
+    def _all(self, sql: str, args=()) -> list[dict]:
+        with self._lock:
+            return [dict(r) for r in self._db.execute(sql, args).fetchall()]
+
+    def _run(self, sql: str, args=()) -> int:
+        with self._lock:
+            return self._db.execute(sql, args).rowcount
+
+    # stores
+    def ensure_store(self, owner_id: int, name: str = "") -> tuple[dict, bool]:
+        created = self._run("INSERT OR IGNORE INTO stores (owner_id, owner_name, created_at) VALUES (?, ?, ?)",
+                            (owner_id, name[:64], int(time.time()))) > 0
+        if name and not created:
+            self._run("UPDATE stores SET owner_name = ? WHERE owner_id = ?", (name[:64], owner_id))
+        return self.store(owner_id), created
+
+    def store(self, owner_id: int) -> dict | None:
+        return self._one("SELECT * FROM stores WHERE owner_id = ?", (owner_id,))
+
+    def stores(self) -> list[dict]:
+        return self._all("SELECT * FROM stores ORDER BY created_at")
+
+    def pollable(self, now: int) -> list[dict]:
+        return self._all("SELECT * FROM stores WHERE active = 1 AND seller_id != '' "
+                         "AND (trial_until > ? OR paid_until > ?)", (now, now))
+
+    def expired(self, now: int) -> list[dict]:
+        return self._all("SELECT * FROM stores WHERE active = 1 AND seller_id != '' AND expiry_notified = 0 "
+                         "AND trial_until <= ? AND paid_until <= ?", (now, now))
+
+    def update_store(self, owner_id: int, **fields) -> None:
+        if not fields:
+            return
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        self._run(f"UPDATE stores SET {cols} WHERE owner_id = ?", (*fields.values(), owner_id))
+
+    def update_settings(self, owner_id: int, values: dict) -> None:
+        self.update_store(owner_id, **{k: v for k, v in values.items() if k in EDITABLE})
+
+    def seller_taken(self, seller_id: str, owner_id: int) -> bool:
+        return self._one("SELECT 1 FROM stores WHERE seller_id = ? AND owner_id != ?", (seller_id, owner_id)) is not None
+
+    # questions
+    def question(self, owner_id: int, question_id: int) -> dict | None:
+        return self._one("SELECT * FROM questions WHERE owner_id = ? AND id = ?", (owner_id, question_id))
+
+    def known_ids(self, owner_id: int, ids: list[int]) -> set[int]:
+        if not ids:
+            return set()
+        marks = ",".join("?" * len(ids))
+        rows = self._all(f"SELECT id FROM questions WHERE owner_id = ? AND id IN ({marks})", (owner_id, *ids))
+        return {r["id"] for r in rows}
+
+    def add_question(self, owner_id: int, q: dict, draft: str, confident: bool, note: str, status: str) -> None:
+        now = int(time.time())
+        self._run("INSERT OR IGNORE INTO questions (id, owner_id, text, product_name, product_main_id, web_url, "
+                  "asked_at, draft, confident, note, status, created_at, updated_at) "
+                  "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                  (q["id"], owner_id, q["text"][:2000], q["product_name"][:300], q["product_main_id"][:100],
+                   q["web_url"][:500], q["created_at"] // 1000 if q["created_at"] > 10**11 else q["created_at"],
+                   draft, int(confident), note[:300], status, now, now))
+
+    def update_question(self, owner_id: int, question_id: int, **fields) -> None:
+        fields["updated_at"] = int(time.time())
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        self._run(f"UPDATE questions SET {cols} WHERE owner_id = ? AND id = ?", (*fields.values(), owner_id, question_id))
+
+    def claim(self, owner_id: int, question_id: int, new_status: str) -> bool:
+        """Atomically move a pending question to new_status; False if someone else got there first."""
+        return self._run("UPDATE questions SET status = ?, updated_at = ? WHERE owner_id = ? AND id = ? "
+                         "AND status = 'pending'", (new_status, int(time.time()), owner_id, question_id)) > 0
+
+    def recent_questions(self, owner_id: int, limit: int = 30) -> list[dict]:
+        return self._all("SELECT * FROM questions WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
+                         (owner_id, limit))
+
+    def style_examples(self, owner_id: int, limit: int = 4) -> list[dict]:
+        return self._all("SELECT text, final_answer FROM questions WHERE owner_id = ? "
+                         "AND status IN ('answered', 'auto_answered') AND final_answer != '' "
+                         "ORDER BY updated_at DESC LIMIT ?", (owner_id, limit))
+
+    def stats(self, owner_id: int, since: int) -> dict:
+        rows = self._all("SELECT status, COUNT(*) AS n FROM questions WHERE owner_id = ? AND created_at >= ? "
+                         "GROUP BY status", (owner_id, since))
+        return {r["status"]: r["n"] for r in rows}
+
+    # edits in progress
+    def start_edit(self, owner_id: int, question_id: int) -> None:
+        self._run("INSERT OR REPLACE INTO edits (owner_id, question_id, created_at) VALUES (?, ?, ?)",
+                  (owner_id, question_id, int(time.time())))
+
+    def pop_edit(self, owner_id: int, max_age: int = 3600) -> int | None:
+        row = self._one("SELECT * FROM edits WHERE owner_id = ?", (owner_id,))
+        self._run("DELETE FROM edits WHERE owner_id = ?", (owner_id,))
+        if row and time.time() - row["created_at"] <= max_age:
+            return row["question_id"]
+        return None
+
+    def has_edit(self, owner_id: int) -> bool:
+        return self._one("SELECT 1 FROM edits WHERE owner_id = ?", (owner_id,)) is not None

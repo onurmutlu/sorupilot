@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SoruPilot Panel</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div class="brand"><span class="dot"></span><b id="product">SoruPilot</b></div>
+      <span id="plan-badge" class="badge"></span>
+    </header>
+
+    <section id="login" class="card" hidden>
+      <h2>Giriş yap</h2>
+      <p class="muted">Panele Telegram hesabınla giriş yapılır, şifre yok.</p>
+      <div id="login-widget"></div>
+      <p class="muted small" id="login-error"></p>
+    </section>
+
+    <div id="app" hidden>
+      <section id="status" class="card status"></section>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="questions">Sorular</button>
+        <button class="tab" data-tab="setup">Mağaza</button>
+        <button class="tab" data-tab="try">Dene</button>
+        <button class="tab" data-tab="plan">Abonelik</button>
+      </nav>
+
+      <section id="view-questions">
+        <div class="row between">
+          <h3>Son sorular</h3>
+          <button id="check-now" class="ghost">Şimdi tara</button>
+        </div>
+        <div id="question-list"></div>
+      </section>
+
+      <section id="view-setup" hidden>
+        <form id="connect-form" class="card">
+          <h3>Trendyol bağlantısı</h3>
+          <p class="muted small">Trendyol satıcı paneli → sağ üstte mağaza adın → <b>Hesap Bilgilerim → Entegrasyon
+            Bilgileri</b>. Bu sayfayı sadece ana (master) kullanıcı görür. Bilgilerin şifrelenerek saklanır.</p>
+          <div id="connected-box" hidden>
+            <p>✅ Bağlı · Satıcı ID <b id="seller-id"></b></p>
+            <button type="button" id="disconnect" class="ghost danger">Bağlantıyı kaldır</button>
+            <button type="button" id="reconnect" class="ghost">Bilgileri güncelle</button>
+          </div>
+          <div id="connect-fields">
+            <label>Satıcı ID<input name="seller_id" inputmode="numeric" autocomplete="off" required></label>
+            <label>API Key<input name="api_key" autocomplete="off" required></label>
+            <label>API Secret<input name="api_secret" type="password" autocomplete="off" required></label>
+            <button type="submit" class="primary">Bağla ve test et</button>
+          </div>
+        </form>
+
+        <form id="settings-form" class="card">
+          <h3>Cevap ayarları</h3>
+          <label>Mağaza adı<input name="store_name" maxlength="64" placeholder="Örn. Modaev"></label>
+          <label>Çalışma modu
+            <select name="mode">
+              <option value="approve">Onaylı: her cevap Telegram'da onayına gelir</option>
+              <option value="auto">Otomatik: emin olduğu cevapları kendisi gönderir, gerisi onaya gelir</option>
+            </select>
+          </label>
+          <label>Mağaza kuralları
+            <textarea name="rules" rows="7" maxlength="4000" placeholder="Kargo: Siparişler 1-2 iş günü içinde kargoya verilir.
+İade: 14 gün içinde ücretsiz iade.
+Beden: Kalıplar normal, arada kalırsanız bir büyük beden önerilir.
+Garanti: 2 yıl üretici garantili."></textarea>
+          </label>
+          <label>Üslup<input name="tone" maxlength="300" placeholder="Samimi ama profesyonel, kısa ve net."></label>
+          <label>İmza (isteğe bağlı)<input name="signature" maxlength="100" placeholder="İyi alışverişler dileriz."></label>
+          <button type="submit" class="primary">Kaydet</button>
+        </form>
+
+        <div class="card row between">
+          <div><b>Soru tarama</b><p class="muted small" id="active-text"></p></div>
+          <button id="toggle-active" class="ghost"></button>
+        </div>
+      </section>
+
+      <section id="view-try" hidden>
+        <form id="try-form" class="card">
+          <h3>Bir soru dene</h3>
+          <p class="muted small">Mağaza kurallarınla nasıl cevap verdiğini gör. Trendyol'a hiçbir şey gönderilmez.</p>
+          <label>Müşteri sorusu<textarea name="question" rows="3" required maxlength="1000"
+            placeholder="Bu ayakkabı kalıbı dar mı? 42 giyiyorum."></textarea></label>
+          <label>Ürün model kodu (isteğe bağlı)<input name="product_main_id" maxlength="100"
+            placeholder="productMainId — ürün bilgisini de kullanır"></label>
+          <button type="submit" class="primary">Taslak yaz</button>
+          <div id="try-result" class="result" hidden></div>
+        </form>
+      </section>
+
+      <section id="view-plan" hidden>
+        <div class="card" id="plan-box"></div>
+      </section>
+    </div>
+  </main>
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

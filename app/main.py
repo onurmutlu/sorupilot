@@ -1,0 +1,250 @@
+"""FastAPI app: seller panel (Telegram Mini App + web login), its API, the Telegram webhook and the poller."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hmac
+import logging
+from pathlib import Path
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import initdata, webauth
+from .config import Settings
+from .crypto import Vault
+from .llm import make_llm
+from .service import ServiceError, SoruPilot
+from .store import Store
+from .telegram import BotAPI, TelegramError
+
+log = logging.getLogger("sorupilot")
+WEBAPP_DIR = Path(__file__).resolve().parents[1] / "webapp"
+
+
+class Connect(BaseModel):
+    seller_id: str = Field(min_length=1, max_length=20)
+    api_key: str = Field(min_length=1, max_length=200)
+    api_secret: str = Field(min_length=1, max_length=200)
+
+
+class StoreSettings(BaseModel):
+    store_name: str = Field("", max_length=64)
+    mode: str = Field("approve", pattern="^(approve|auto)$")
+    rules: str = Field("", max_length=4000)
+    tone: str = Field("", max_length=300)
+    signature: str = Field("", max_length=100)
+
+
+class Toggle(BaseModel):
+    active: bool
+
+
+class Answer(BaseModel):
+    text: str | None = Field(None, max_length=2000)
+
+
+class Try(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+    product_main_id: str = Field("", max_length=100)
+
+
+class TelegramLogin(BaseModel):
+    id: int
+    auth_date: int
+    hash: str
+    first_name: str | None = None
+    last_name: str | None = None
+    username: str | None = None
+    photo_url: str | None = None
+
+
+async def _poll_loop(service: SoruPilot) -> None:
+    while True:
+        try:
+            await service.poll_all()
+        except Exception:
+            log.exception("Tarama döngüsü hatası")
+        await asyncio.sleep(15)
+
+
+async def _telegram_loop(service: SoruPilot, api) -> None:
+    """getUpdates long polling, for running without a public HTTPS URL."""
+    with contextlib.suppress(TelegramError):
+        await api("deleteWebhook")
+    offset = 0
+    while True:
+        try:
+            updates = await api("getUpdates", offset=offset, timeout=30,
+                                allowed_updates=["message", "callback_query"])
+        except TelegramError as exc:
+            await asyncio.sleep(max(exc.retry_after, 5))
+            continue
+        for update in updates:
+            offset = update["update_id"] + 1
+            try:
+                await service.on_update(update)
+            except Exception:
+                log.exception("Telegram güncellemesi işlenemedi")
+
+
+def create_app(settings: Settings | None = None, store: Store | None = None, api=None, llm=None,
+               trendyol_factory=None, background: bool = True) -> FastAPI:
+    settings = settings or Settings.from_env()
+    store = store or Store(settings.db_path)
+    own_api, own_llm = api is None, llm is None
+    api = api or BotAPI(settings.bot_token)
+    llm = llm or make_llm(settings.llm_provider, settings.llm_api_key, settings.llm_model)
+    service = SoruPilot(api, llm, settings, store, Vault(settings.encryption_key), trendyol_factory=trendyol_factory)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        tasks = []
+        if background:
+            tasks.append(asyncio.create_task(_poll_loop(service)))
+            if settings.telegram_mode == "polling":
+                tasks.append(asyncio.create_task(_telegram_loop(service, api)))
+        try:
+            yield
+        finally:
+            for task in tasks:
+                task.cancel()
+            await service.close()
+            if own_api:
+                await api.close()
+            if own_llm:
+                await llm.close()
+
+    app = FastAPI(title=settings.product_name, lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.service = service
+
+    def owner(init_data: str | None, authorization: str | None) -> int:
+        """Inside Telegram: Mini App initData. On the web: a session from Telegram Login."""
+        if init_data:
+            try:
+                user = initdata.validate(init_data, settings.bot_token, settings.init_data_max_age)
+            except initdata.InvalidInitData:
+                raise HTTPException(401, "Telegram oturumu doğrulanamadı. Paneli yeniden aç.") from None
+            name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x)
+            store.ensure_store(user["id"], name)
+            return user["id"]
+        if authorization and authorization.startswith("Bearer "):
+            try:
+                user_id = webauth.read_session(authorization[7:], settings.bot_token)
+            except webauth.AuthError as exc:
+                raise HTTPException(401, str(exc)) from None
+            store.ensure_store(user_id)
+            return user_id
+        raise HTTPException(401, "Giriş yapman gerekiyor.")
+
+    @app.exception_handler(ServiceError)
+    async def service_error(_request: Request, exc: ServiceError):
+        return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
+    @app.get("/health")
+    async def health():
+        return {"ok": True}
+
+    @app.get("/api/public")
+    async def public():
+        return {"product_name": settings.product_name, "bot_username": settings.bot_username,
+                "trial_days": settings.trial_days, "price_text": settings.price_text}
+
+    @app.post("/api/auth/telegram")
+    async def telegram_login(body: TelegramLogin):
+        try:
+            user = webauth.verify_login(body.model_dump(), settings.bot_token)
+        except webauth.AuthError as exc:
+            raise HTTPException(401, str(exc)) from None
+        store.ensure_store(user["id"], " ".join(x for x in (user["first_name"], user["last_name"]) if x))
+        return {"token": webauth.issue_session(user["id"], settings.bot_token)}
+
+    @app.get("/api/me")
+    async def me(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return service.view(owner(x_telegram_init_data, authorization))
+
+    @app.post("/api/connect")
+    async def connect(body: Connect, x_telegram_init_data: str | None = Header(None),
+                      authorization: str | None = Header(None)):
+        return await service.connect(owner(x_telegram_init_data, authorization),
+                                     body.seller_id, body.api_key, body.api_secret)
+
+    @app.post("/api/disconnect")
+    async def disconnect(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return service.disconnect(owner(x_telegram_init_data, authorization))
+
+    @app.put("/api/settings")
+    async def update_settings(body: StoreSettings, x_telegram_init_data: str | None = Header(None),
+                              authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        store.update_settings(owner_id, body.model_dump())
+        return service.view(owner_id)
+
+    @app.post("/api/active")
+    async def set_active(body: Toggle, x_telegram_init_data: str | None = Header(None),
+                         authorization: str | None = Header(None)):
+        return service.set_active(owner(x_telegram_init_data, authorization), body.active)
+
+    @app.post("/api/check-now")
+    async def check_now(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        view = service.view(owner_id)
+        if view["plan"] not in ("trial", "paid"):
+            raise ServiceError("Aboneliğin aktif değil.", 402)
+        new = await service.poll_store(owner_id)
+        view = service.view(owner_id)
+        view["new_questions"] = new
+        return view
+
+    @app.get("/api/questions")
+    async def questions(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        rows = store.recent_questions(owner(x_telegram_init_data, authorization))
+        keys = ("id", "text", "product_name", "web_url", "draft", "confident", "note", "status", "final_answer",
+                "error", "created_at")
+        return [{k: r[k] for k in keys} for r in rows]
+
+    @app.post("/api/questions/{question_id}/send")
+    async def send(question_id: int, body: Answer, x_telegram_init_data: str | None = Header(None),
+                   authorization: str | None = Header(None)):
+        return await service.send_answer(owner(x_telegram_init_data, authorization), question_id, body.text)
+
+    @app.post("/api/questions/{question_id}/skip")
+    async def skip(question_id: int, x_telegram_init_data: str | None = Header(None),
+                   authorization: str | None = Header(None)):
+        return await service.skip(owner(x_telegram_init_data, authorization), question_id)
+
+    @app.post("/api/try")
+    async def try_draft(body: Try, x_telegram_init_data: str | None = Header(None),
+                        authorization: str | None = Header(None)):
+        return await service.playground(owner(x_telegram_init_data, authorization), body.question,
+                                        body.product_main_id)
+
+    @app.post("/telegram/webhook")
+    async def webhook(request: Request, x_telegram_bot_api_secret_token: str | None = Header(None)):
+        if settings.telegram_mode != "webhook" or not hmac.compare_digest(
+                x_telegram_bot_api_secret_token or "", settings.webhook_secret):
+            raise HTTPException(403)
+        try:
+            await service.on_update(await request.json())
+        except Exception:
+            log.exception("Webhook işlenemedi")
+        return {"ok": True}  # never make Telegram redeliver a button press twice
+
+    @app.get("/")
+    async def site():
+        return FileResponse(WEBAPP_DIR / "site.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/app")
+    @app.get("/panel")
+    async def panel():
+        return FileResponse(WEBAPP_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+    app.mount("/static", StaticFiles(directory=WEBAPP_DIR), name="static")
+    return app
+
+
+def app() -> FastAPI:  # `uvicorn app.main:app --factory`
+    logging.basicConfig(level=logging.INFO)
+    return create_app()

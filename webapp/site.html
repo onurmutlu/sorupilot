@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SoruPilot — Trendyol müşteri sorularına dakikalar içinde cevap</title>
+  <meta name="description" content="Trendyol mağazana gelen müşteri sorularını yapay zekâ ürün bilgilerinle cevaplar, sen Telegram'dan tek tuşla onaylarsın.">
+  <style>
+    :root { --ink: #16161a; --muted: #5f5f6b; --line: #e6e3dd; --bg: #faf8f4; --accent: #f27a1a; --soft: #fff1e4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink);
+      font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+    nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+    .logo { font-weight: 800; font-size: 20px; display: flex; gap: 8px; align-items: center; }
+    .logo i { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .btn { display: inline-block; background: var(--ink); color: #fff; padding: 13px 22px; border-radius: 12px;
+      text-decoration: none; font-weight: 650; }
+    .btn.alt { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+    .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center; padding: 50px 0 70px; }
+    h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em; }
+    h1 em { font-style: normal; color: var(--accent); }
+    .lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; }
+    .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+    .fine { font-size: 14px; color: var(--muted); margin-top: 14px; }
+    .phone { background: #fff; border: 1px solid var(--line); border-radius: 26px; padding: 18px;
+      box-shadow: 0 30px 60px -30px rgba(0,0,0,.25); }
+    .msg { background: var(--bg); border-radius: 14px; padding: 12px 14px; font-size: 15px; margin-bottom: 10px; }
+    .msg b { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+    .msg.q { border-left: 3px solid var(--accent); }
+    .btns { display: flex; gap: 8px; }
+    .btns span { flex: 1; text-align: center; font-size: 14px; padding: 8px; border-radius: 10px; background: var(--soft); font-weight: 600; }
+    section { padding: 60px 0; border-top: 1px solid var(--line); }
+    h2 { font-size: 32px; margin: 0 0 26px; letter-spacing: -0.01em; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .box { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
+    .box .n { font-weight: 800; color: var(--accent); font-size: 14px; }
+    .box h3 { margin: 6px 0 6px; font-size: 19px; }
+    .box p { margin: 0; color: var(--muted); font-size: 16px; }
+    .price { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; }
+    .price .box.main { border: 2px solid var(--ink); }
+    .amount { font-size: 38px; font-weight: 800; margin: 6px 0; }
+    ul { padding-left: 20px; margin: 10px 0 18px; } li { margin: 4px 0; }
+    details { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
+    summary { font-weight: 650; cursor: pointer; }
+    details p { color: var(--muted); margin: 10px 0 0; }
+    footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+    footer a { color: inherit; }
+    @media (max-width: 820px) { .hero, .grid, .price { grid-template-columns: 1fr; } .hero { padding-top: 20px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <div class="logo"><i></i>SoruPilot</div>
+      <a class="btn alt js-bot" href="#">Ücretsiz dene</a>
+    </nav>
+
+    <div class="hero">
+      <div>
+        <h1>Trendyol sorularına <em>dakikalar içinde</em> cevap ver.</h1>
+        <p class="lead">Müşteri soru sorduğunda SoruPilot ürün bilgilerine ve mağaza kurallarına bakıp cevabı yazar,
+          Telegram'a gönderir. Sen tek tuşla onaylarsın; cevap Trendyol'da yayınlanır.</p>
+        <div class="cta">
+          <a class="btn js-bot" href="#">Telegram'da başla</a>
+          <a class="btn alt" href="#nasil">Nasıl çalışır?</a>
+        </div>
+        <p class="fine"><span class="js-trial">7</span> gün ücretsiz · Kredi kartı yok · 5 dakikada kurulum</p>
+      </div>
+      <div class="phone" aria-hidden="true">
+        <div class="msg q"><b>❓ Yeni soru · Erkek Spor Ayakkabı</b>Kalıbı dar mı? Normalde 42 giyiyorum.</div>
+        <div class="msg"><b>💬 Taslak</b>Merhaba, ürünümüz standart kalıptır; 42 numara giyiyorsanız 42 numarayı
+          rahatlıkla tercih edebilirsiniz. İyi alışverişler dileriz.</div>
+        <div class="btns"><span>✅ Gönder</span><span>✏️ Düzenle</span><span>⏭ Atla</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="nasil"><div class="wrap">
+    <h2>Nasıl çalışır?</h2>
+    <div class="grid">
+      <div class="box"><div class="n">1</div><h3>Mağazanı bağla</h3>
+        <p>Trendyol satıcı panelindeki Entegrasyon Bilgileri'ni girersin. Bilgiler şifreli saklanır.</p></div>
+      <div class="box"><div class="n">2</div><h3>Kurallarını yaz</h3>
+        <p>Kargo süresi, iade, beden önerisi, garanti. Asistan sadece senin yazdıklarına ve ürün bilgisine dayanır.</p></div>
+      <div class="box"><div class="n">3</div><h3>Telegram'dan onayla</h3>
+        <p>Yeni soru gelince taslak Telegram'a düşer. Gönder, düzenle ya da atla. İstersen basit soruları kendisi cevaplasın.</p></div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <h2>Neden önemli?</h2>
+    <div class="grid">
+      <div class="box"><h3>Cevapsız soru, kaçan satış</h3><p>Soruyu soran müşteri kararını vermek üzere. Geç gelen cevap
+        çoğu zaman başka mağazadan alınmış bir sipariş demek.</p></div>
+      <div class="box"><h3>Herkes görüyor</h3><p>Cevaplar ürün sayfasında herkese açık. Hızlı ve düzgün cevaplar,
+        sonraki müşteriyi de ikna eder.</p></div>
+      <div class="box"><h3>Uydurmaz</h3><p>Bilmediği şeyi tahmin etmez; emin olmadığı, şikâyet ya da iade içeren soruları
+        her zaman sana sorar. Telefon, link gibi Trendyol'un yasakladığı içerikleri engeller.</p></div>
+    </div>
+  </div></section>
+
+  <section id="fiyat"><div class="wrap">
+    <h2>Fiyat</h2>
+    <div class="price">
+      <div class="box main">
+        <h3>SoruPilot</h3>
+        <div class="amount js-price">Aylık 990 TL</div>
+        <ul>
+          <li>Sınırsız soru taslağı</li>
+          <li>Telegram'dan tek tuşla onay</li>
+          <li>Onaylı ya da otomatik mod</li>
+          <li>Ürün bilgisi ve mağaza kurallarıyla cevap</li>
+        </ul>
+        <a class="btn js-bot" href="#"><span class="js-trial">7</span> gün ücretsiz dene</a>
+      </div>
+      <div class="box">
+        <h3>Birden fazla mağaza ya da ajans</h3>
+        <p>Birden çok mağaza yönetiyorsan, toplu fiyat için yaz.</p>
+        <p style="margin-top:16px"><a class="btn alt" href="https://t.me/SiyahKare">Telegram: @SiyahKare</a></p>
+      </div>
+    </div>
+  </div></section>
+
+  <section><div class="wrap">
+    <h2>Sık sorulanlar</h2>
+    <details><summary>Cevaplar onayım olmadan gider mi?</summary>
+      <p>Varsayılan onaylı modda hiçbir cevap sen onaylamadan gitmez. Otomatik modu açarsan sadece emin olduğu basit
+        soruları gönderir; şikâyet, iade, sağlık gibi konular her zaman onayına gelir.</p></details>
+    <details><summary>Trendyol API bilgilerim güvende mi?</summary>
+      <p>Bilgiler sunucuda şifreli saklanır ve sadece soruları okumak, cevap göndermek ve ürün bilgisini okumak için
+        kullanılır. İstediğin an panelden bağlantıyı kaldırabilirsin.</p></details>
+    <details><summary>Bilmediği bir şey sorulursa?</summary>
+      <p>Tahmin etmez. Kibar bir taslak yazar ve neyi kontrol etmen gerektiğini not olarak ekleyip sana sorar.</p></details>
+    <details><summary>Nasıl ödeme yapıyorum?</summary>
+      <p>Deneme bitince havale/EFT ya da ödeme linkiyle aylık ödersin. İstediğin zaman bırakabilirsin.</p></details>
+  </div></section>
+
+  <footer><div class="wrap">SoruPilot · SiyahKare · <a href="https://t.me/SiyahKare">@SiyahKare</a> ·
+    <a href="mailto:onurmutlu@gmail.com">onurmutlu@gmail.com</a></div></footer>
+
+  <script>
+    fetch("/api/public").then((r) => r.json()).then((p) => {
+      if (p.bot_username) document.querySelectorAll(".js-bot").forEach((a) => { a.href = `https://t.me/${p.bot_username}?start=site`; });
+      if (p.price_text) document.querySelectorAll(".js-price").forEach((n) => { n.textContent = p.price_text; });
+      if (p.trial_days) document.querySelectorAll(".js-trial").forEach((n) => { n.textContent = p.trial_days; });
+    }).catch(() => {});
+  </script>
+</body>
+</html>
