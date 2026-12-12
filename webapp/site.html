@@ -1,150 +1,496 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SoruPilot — Trendyol müşteri sorularına dakikalar içinde cevap</title>
-  <meta name="description" content="Trendyol mağazana gelen müşteri sorularını yapay zekâ ürün bilgilerinle cevaplar, sen Telegram'dan tek tuşla onaylarsın.">
-  <style>
-    :root { --ink: #16161a; --muted: #5f5f6b; --line: #e6e3dd; --bg: #faf8f4; --accent: #f27a1a; --soft: #fff1e4; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink);
-      font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
-    nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
-    .logo { font-weight: 800; font-size: 20px; display: flex; gap: 8px; align-items: center; }
-    .logo i { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); display: inline-block; }
-    .btn { display: inline-block; background: var(--ink); color: #fff; padding: 13px 22px; border-radius: 12px;
-      text-decoration: none; font-weight: 650; }
-    .btn.alt { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
-    .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center; padding: 50px 0 70px; }
-    h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; margin: 0 0 18px; letter-spacing: -0.02em; }
-    h1 em { font-style: normal; color: var(--accent); }
-    .lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; }
-    .cta { display: flex; gap: 12px; flex-wrap: wrap; }
-    .fine { font-size: 14px; color: var(--muted); margin-top: 14px; }
-    .phone { background: #fff; border: 1px solid var(--line); border-radius: 26px; padding: 18px;
-      box-shadow: 0 30px 60px -30px rgba(0,0,0,.25); }
-    .msg { background: var(--bg); border-radius: 14px; padding: 12px 14px; font-size: 15px; margin-bottom: 10px; }
-    .msg b { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
-    .msg.q { border-left: 3px solid var(--accent); }
-    .btns { display: flex; gap: 8px; }
-    .btns span { flex: 1; text-align: center; font-size: 14px; padding: 8px; border-radius: 10px; background: var(--soft); font-weight: 600; }
-    section { padding: 60px 0; border-top: 1px solid var(--line); }
-    h2 { font-size: 32px; margin: 0 0 26px; letter-spacing: -0.01em; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-    .box { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
-    .box .n { font-weight: 800; color: var(--accent); font-size: 14px; }
-    .box h3 { margin: 6px 0 6px; font-size: 19px; }
-    .box p { margin: 0; color: var(--muted); font-size: 16px; }
-    .price { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: stretch; }
-    .price .box.main { border: 2px solid var(--ink); }
-    .amount { font-size: 38px; font-weight: 800; margin: 6px 0; }
-    ul { padding-left: 20px; margin: 10px 0 18px; } li { margin: 4px 0; }
-    details { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
-    summary { font-weight: 650; cursor: pointer; }
-    details p { color: var(--muted); margin: 10px 0 0; }
-    footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
-    footer a { color: inherit; }
-    @media (max-width: 820px) { .hero, .grid, .price { grid-template-columns: 1fr; } .hero { padding-top: 20px; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoruPilot — Trendyol soruları için yapay zekâ asistanı</title>
+<meta name="claude:search" content="SoruPilot satış sitesi: Trendyol satıcılarının müşteri sorularına yapay zekâ ile ürün bilgisine dayalı cevap taslağı yazan, Telegram onayıyla yayınlayan hizmet. Canlı soru simülasyonu, deneme motoru, zaman tasarrufu hesaplayıcı, karar akışı, fiyat ve SSS içerir. Beyaz zemin, koyu petrol yeşili, serif başlıklı kurumsal SaaS landing page.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--alt:light-dark(#f3f6f6,#131d20);--card:light-dark(#ffffff,#162327);--ink:light-dark(#14161a,#e8eeee);--mute:light-dark(#5a6168,#9aa7aa);--line:light-dark(#dfe5e6,#25363a);--teal:light-dark(#0b5d63,#4fb3b9);--deep:#0b5d63;--on:#ffffff;--hot:#e8622a;--ok:light-dark(#18794e,#4cc38a);--warn:light-dark(#a35200,#f0a04b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.08;margin:0;letter-spacing:-.01em}
+h2{font-size:clamp(30px,4vw,44px)}h3{font-size:22px}
+p{margin:0}.mute{color:var(--mute)}.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+section{padding:clamp(64px,9vw,112px) 0}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:10px;background:var(--teal);color:var(--on);font-weight:600;text-decoration:none;border:0;font:600 16px Inter,sans-serif;cursor:pointer}
+.btn.line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
-  <div class="wrap">
-    <nav>
-      <div class="logo"><i></i>SoruPilot</div>
-      <a class="btn alt js-bot" href="#">Ücretsiz dene</a>
-    </nav>
 
-    <div class="hero">
-      <div>
-        <h1>Trendyol sorularına <em>dakikalar içinde</em> cevap ver.</h1>
-        <p class="lead">Müşteri soru sorduğunda SoruPilot ürün bilgilerine ve mağaza kurallarına bakıp cevabı yazar,
-          Telegram'a gönderir. Sen tek tuşla onaylarsın; cevap Trendyol'da yayınlanır.</p>
-        <div class="cta">
-          <a class="btn js-bot" href="#">Telegram'da başla</a>
-          <a class="btn alt" href="#nasil">Nasıl çalışır?</a>
-        </div>
-        <p class="fine"><span class="js-trial">7</span> gün ücretsiz · Kredi kartı yok · 5 dakikada kurulum</p>
-      </div>
-      <div class="phone" aria-hidden="true">
-        <div class="msg q"><b>❓ Yeni soru · Erkek Spor Ayakkabı</b>Kalıbı dar mı? Normalde 42 giyiyorum.</div>
-        <div class="msg"><b>💬 Taslak</b>Merhaba, ürünümüz standart kalıptır; 42 numara giyiyorsanız 42 numarayı
-          rahatlıkla tercih edebilirsiniz. İyi alışverişler dileriz.</div>
-        <div class="btns"><span>✅ Gönder</span><span>✏️ Düzenle</span><span>⏭ Atla</span></div>
-      </div>
+<style>
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;font:700 18px Inter,sans-serif;color:var(--ink);text-decoration:none}
+.logo svg{flex:none}
+nav.links{display:flex;gap:26px;font-size:15px}nav.links a{color:var(--mute);text-decoration:none}nav.links a:hover{color:var(--ink)}
+header .btn{min-height:40px;padding:0 16px;font-size:15px}
+@media(max-width:860px){nav.links{display:none}}
+</style>
+<header><div class="wrap">
+  <a class="logo" href="#"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#0b5d63"/><path d="M7 9.5a6 6 0 1 1 6 6v2.5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="13" cy="21" r="1.6" fill="#e8622a"/></svg>SoruPilot</a>
+  <nav class="links"><a href="#akis">Nasıl çalışır</a><a href="#dene">Dene</a><a href="#hesap">Hesapla</a><a href="#fiyat">Fiyat</a><a href="#sss">SSS</a></nav>
+  <a class="btn js-bot" href="https://t.me/SiyahKare">Ücretsiz başla</a>
+</div></header>
+
+<style>
+.hero{padding:clamp(40px,6vw,80px) 0 clamp(56px,8vw,96px);background:linear-gradient(180deg,var(--alt),var(--bg))}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,72px);align-items:center}
+.kicker{display:inline-flex;gap:8px;align-items:center;font-size:14px;color:var(--teal);font-weight:600;margin-bottom:18px}
+.kicker i{width:8px;height:8px;border-radius:50%;background:var(--hot);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.hero h1{font-size:clamp(38px,5.4vw,60px);margin-bottom:20px}
+.hero .lead{font-size:19px;color:var(--mute);max-width:560px;margin-bottom:28px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.facts{display:flex;gap:28px;flex-wrap:wrap;margin-top:34px;padding-top:24px;border-top:1px solid var(--line)}
+.facts b{display:block;font:700 24px Inter,sans-serif}.facts span{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="hero"><div class="wrap">
+  <div>
+    <div class="kicker"><i></i>Trendyol satıcıları için</div>
+    <h1>Her müşteri sorusuna, satış soğumadan cevap.</h1>
+    <p class="lead">SoruPilot mağazana gelen soruları birkaç dakikada yakalar, ürün bilgin ve kendi kurallarınla cevabı yazar, Telegram'dan onayını alıp Trendyol'da yayınlar. Bilmediği şeyi uydurmaz; emin olmadığı her soruyu sana sorar.</p>
+    <div class="cta"><a class="btn js-bot" href="https://t.me/SiyahKare">7 gün ücretsiz dene</a><a class="btn line" href="#dene">Bir soru dene</a></div>
+    <div class="facts">
+      <div><b>~2 dk</b><span>soru tarama aralığı</span></div>
+      <div><b>1 dokunuş</b><span>Telegram'dan onay</span></div>
+      <div><b>5 dk</b><span>kurulum, kod yok</span></div>
     </div>
   </div>
 
-  <section id="nasil"><div class="wrap">
-    <h2>Nasıl çalışır?</h2>
-    <div class="grid">
-      <div class="box"><div class="n">1</div><h3>Mağazanı bağla</h3>
-        <p>Trendyol satıcı panelindeki Entegrasyon Bilgileri'ni girersin. Bilgiler şifreli saklanır.</p></div>
-      <div class="box"><div class="n">2</div><h3>Kurallarını yaz</h3>
-        <p>Kargo süresi, iade, beden önerisi, garanti. Asistan sadece senin yazdıklarına ve ürün bilgisine dayanır.</p></div>
-      <div class="box"><div class="n">3</div><h3>Telegram'dan onayla</h3>
-        <p>Yeni soru gelince taslak Telegram'a düşer. Gönder, düzenle ya da atla. İstersen basit soruları kendisi cevaplasın.</p></div>
-    </div>
-  </div></section>
+  <style>
+  .phone{position:relative;max-width:440px;width:100%;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:14px;box-shadow:0 40px 80px -40px rgba(11,93,99,.45)}
+  .bar{display:flex;align-items:center;gap:10px;padding:6px 8px 14px;border-bottom:1px solid var(--line)}
+  .bar .av{width:36px;height:36px;border-radius:50%;background:var(--deep);display:grid;place-items:center;color:#fff;font-weight:700}
+  .bar small{display:block;color:var(--mute);font-size:12px}
+  .feed{min-height:420px;padding:14px 4px 4px;display:flex;flex-direction:column;gap:10px}
+  .bub{background:var(--alt);border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:15px;opacity:0;transform:translateY(8px);transition:.45s}
+  .bub.show{opacity:1;transform:none}
+  .bub .h{font-size:12px;font-weight:600;color:var(--mute);margin-bottom:4px;display:flex;justify-content:space-between;gap:8px}
+  .bub.q{border-left:3px solid var(--hot)}
+  .bub .src{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chip{font-size:11.5px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--teal) 12%,transparent);color:var(--teal);font-weight:600}
+  .chip.w{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+  .chip.k{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+  .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;opacity:0;transition:.4s}.acts.show{opacity:1}
+  .acts span{text-align:center;font-size:13.5px;font-weight:600;padding:9px 4px;border-radius:10px;background:var(--alt)}
+  .acts span.on{background:var(--teal);color:#fff}
+  .typing{display:flex;gap:4px;padding:14px;width:64px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:pulse 1s infinite}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+  .clock{position:absolute;top:-14px;right:18px;background:var(--hot);color:#fff;font:600 13px Inter,sans-serif;padding:5px 12px;border-radius:999px}
+  </style>
+  <div class="phone" aria-label="SoruPilot Telegram onay mesajı örneği">
+    <div class="clock" id="clock">Soru geldi · 0:00</div>
+    <div class="bar"><div class="av">S</div><div><b>SoruPilot</b><small>bot · mağazan için çalışıyor</small></div></div>
+    <div class="feed" id="feed"></div>
+  </div>
+</div></section>
 
-  <section><div class="wrap">
-    <h2>Neden önemli?</h2>
-    <div class="grid">
-      <div class="box"><h3>Cevapsız soru, kaçan satış</h3><p>Soruyu soran müşteri kararını vermek üzere. Geç gelen cevap
-        çoğu zaman başka mağazadan alınmış bir sipariş demek.</p></div>
-      <div class="box"><h3>Herkes görüyor</h3><p>Cevaplar ürün sayfasında herkese açık. Hızlı ve düzgün cevaplar,
-        sonraki müşteriyi de ikna eder.</p></div>
-      <div class="box"><h3>Uydurmaz</h3><p>Bilmediği şeyi tahmin etmez; emin olmadığı, şikâyet ya da iade içeren soruları
-        her zaman sana sorar. Telefon, link gibi Trendyol'un yasakladığı içerikleri engeller.</p></div>
-    </div>
-  </div></section>
+<style>
+.prob{background:var(--deep);color:#fff}
+.prob .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:start}
+.prob h2{color:#fff}.prob p{color:#cfe3e4;font-size:18px}
+.prob ol{list-style:none;margin:0;padding:0;display:grid;gap:18px;counter-reset:n}
+.prob li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;align-items:start;font-size:17px;color:#e6f1f1}
+.prob li::before{counter-increment:n;content:counter(n);width:40px;height:40px;border-radius:50%;border:1.5px solid #6fb0b4;display:grid;place-items:center;font-weight:600}
+.prob li b{color:#fff;display:block}
+@media(max-width:860px){.prob .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="prob"><div class="wrap">
+  <div><h2>Soruyu soran müşteri, sepetin bir adım önünde.</h2><p style="margin-top:18px">Cevap gecikirse başka mağazaya geçer. Cevap yanlışsa iade olarak geri döner. Ve her cevap ürün sayfasında herkese açık, sonraki alıcıyı da etkiler.</p></div>
+  <ol>
+    <li><span><b>Gece ve hafta sonu soruları birikir.</b>Sabah cevapladığında müşteri çoktan karar vermiş olur.</span></li>
+    <li><span><b>Aynı sorular tekrar tekrar gelir.</b>Kargo ne zaman, kalıbı nasıl, stokta var mı: her biri birkaç dakika.</span></li>
+    <li><span><b>Hazır şablon yetmez.</b>Ürüne göre değişen soruya genel cevap güven vermez.</span></li>
+  </ol>
+</div></section>
 
-  <section id="fiyat"><div class="wrap">
-    <h2>Fiyat</h2>
-    <div class="price">
-      <div class="box main">
-        <h3>SoruPilot</h3>
-        <div class="amount js-price">Aylık 990 TL</div>
-        <ul>
-          <li>Sınırsız soru taslağı</li>
-          <li>Telegram'dan tek tuşla onay</li>
-          <li>Onaylı ya da otomatik mod</li>
-          <li>Ürün bilgisi ve mağaza kurallarıyla cevap</li>
-        </ul>
-        <a class="btn js-bot" href="#"><span class="js-trial">7</span> gün ücretsiz dene</a>
+<style>
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-top:44px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.step{padding:22px 18px;border-right:1px solid var(--line);position:relative;background:var(--card)}
+.step:last-child{border-right:0}
+.step .n{font-size:13px;font-weight:700;color:var(--teal)}
+.step h3{font-size:19px;margin:8px 0 8px}
+.step p{font-size:14.5px;color:var(--mute)}
+.step.split{background:var(--alt)}
+.fork{display:grid;gap:8px;margin-top:10px}.fork span{font-size:13px;padding:6px 8px;border-radius:8px;background:var(--card);border:1px solid var(--line)}
+.fork b{color:var(--ok)}.fork em{font-style:normal;color:var(--warn);font-weight:600}
+@media(max-width:1000px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.step{border-bottom:1px solid var(--line)}.step:nth-child(2n){border-right:0}}
+@media(max-width:520px){.flow{grid-template-columns:minmax(0,1fr)}.step{border-right:0}}
+</style>
+<section id="akis"><div class="wrap">
+  <h2>Bir sorunun 2 dakikalık yolculuğu</h2>
+  <p class="mute" style="margin-top:14px;max-width:680px;font-size:18px">Her cevap aynı kontrol zincirinden geçer. Hiçbir adım atlanmaz, hiçbir cevap kaynaksız yazılmaz.</p>
+  <div class="flow">
+    <div class="step"><div class="n">1 · Yakala</div><h3>Soru gelir</h3><p>Trendyol API'den cevap bekleyen sorular birkaç dakikada bir çekilir.</p></div>
+    <div class="step"><div class="n">2 · Oku</div><h3>Ürünü tanır</h3><p>Sorulan ürünün özellikleri, açıklaması, beden ve stok durumu alınır.</p></div>
+    <div class="step"><div class="n">3 · Bağla</div><h3>Kurallarına bakar</h3><p>Kargo, iade, garanti, beden önerisi: senin yazdığın kurallar.</p></div>
+    <div class="step"><div class="n">4 · Yaz</div><h3>Taslak çıkarır</h3><p>Kısa, nazik, mağazanın üslubunda. Sadece bu kaynaklara dayanarak.</p></div>
+    <div class="step"><div class="n">5 · Denetle</div><h3>Güvenlik kontrolü</h3><p>10–2000 karakter, telefon, link, e-posta, Trendyol dışı yönlendirme kontrolü.</p></div>
+    <div class="step split"><div class="n">6 · Karar</div><h3>Gönder ya da sor</h3>
+      <div class="fork"><span><b>Emin + basit</b> → otomatik modda kendisi gönderir</span><span><em>Şüphe, iade, şikâyet</em> → Telegram'da onayına gelir</span></div></div>
+  </div>
+</div></section>
+
+<style>
+#dene{background:var(--alt)}
+.lab{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px;margin-top:40px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.lbl{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px;display:block}
+.prods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.prods button,.seg button,.qs button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 8px;cursor:pointer;min-height:44px;text-align:left}
+.prods button[aria-pressed=true],.seg button[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+.prods b{display:block;font-size:14px}.prods small{color:var(--mute);font-size:12.5px}
+.spec{font-size:14px;border-top:1px solid var(--line);padding-top:12px;margin-bottom:16px;display:grid;gap:4px}
+.spec div{display:flex;justify-content:space-between;gap:10px}.spec span{color:var(--mute)}
+textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:12px;resize:vertical;min-height:84px}
+.qs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}.qs button{padding:6px 10px;min-height:36px;font-size:13px;border-radius:999px}
+.seg{display:inline-flex;gap:6px;margin-bottom:16px}.seg button{padding:8px 14px}
+.out .q{font-weight:600;margin-bottom:12px}
+.ans{font-size:17px;padding:16px;border-radius:12px;background:var(--alt);min-height:84px}
+.verdict{display:flex;align-items:center;gap:10px;margin:16px 0;padding:12px 14px;border-radius:12px;font-weight:600}
+.verdict.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.verdict.ask{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--warn)}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:14px;margin-top:6px}
+.checks div::before{content:"✓ ";color:var(--ok);font-weight:700}.checks div.x::before{content:"! ";color:var(--warn)}
+.why{font-size:14px;color:var(--mute);margin-top:12px}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:440px){.prods{grid-template-columns:minmax(0,1fr)}.checks{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="dene"><div class="wrap">
+  <h2>Kendin dene: soru sor, kararını izle</h2>
+  <p class="mute" style="margin-top:14px;max-width:700px;font-size:18px">Bir ürün seç, müşteri gibi soru yaz. SoruPilot'un hangi bilgiye dayandığını, hangi kontrollerden geçtiğini ve cevabı kendisi mi göndereceğini yoksa sana mı soracağını gör.</p>
+  <div class="lab">
+    <div class="panel">
+      <span class="lbl">1. Ürün</span>
+      <div class="prods" id="prods"></div>
+      <div class="spec" id="spec"></div>
+      <span class="lbl">2. Mağaza kuralları</span>
+      <div class="spec" id="rules" style="margin-bottom:18px"></div>
+      <span class="lbl">3. Müşteri sorusu</span>
+      <textarea id="qin" maxlength="300">Kalıbı dar mı? Normalde 42 giyiyorum.</textarea>
+      <div class="qs" id="qs"></div>
+      <span class="lbl">Çalışma modu</span>
+      <div class="seg" id="mode"><button aria-pressed="true" data-m="approve">Onaylı</button><button aria-pressed="false" data-m="auto">Otomatik</button></div>
+      <div><button class="btn" id="run" style="width:100%;justify-content:center">Cevabı yaz</button></div>
+    </div>
+    <div class="panel out" aria-live="polite">
+      <span class="lbl">Sonuç</span>
+      <div class="q" id="oq"></div>
+      <div class="ans" id="oa"></div>
+      <div class="verdict" id="ov"></div>
+      <span class="lbl">Dayandığı bilgiler</span>
+      <div class="src" id="os" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      <span class="lbl" style="margin-top:16px">Kontroller</span>
+      <div class="checks" id="oc"></div>
+      <p class="why" id="ow"></p>
+    </div>
+  </div>
+  <p class="note" style="margin-top:14px">Bu bölüm tarayıcında çalışan basitleştirilmiş bir simülasyondur; ürünler ve kurallar örnektir. Gerçek sistemde cevabı yapay zekâ, mağazanın kendi ürün verisi ve kurallarıyla yazar.</p>
+</div></section>
+
+<style>
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center;margin-top:36px}
+.sl{margin-bottom:26px}.sl label{display:flex;justify-content:space-between;font-weight:600;margin-bottom:10px}.sl output{color:var(--teal);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--teal);height:28px}
+.big{border-left:3px solid var(--teal);padding-left:24px}
+.big .v{font:700 clamp(44px,6vw,64px)/1 Inter,sans-serif;color:var(--teal);font-variant-numeric:tabular-nums}
+.big .l{font-size:16px;color:var(--mute);margin:6px 0 24px}
+.bars{display:grid;gap:12px;margin-top:8px}
+.bars div{font-size:14px}.bars .t{height:12px;border-radius:6px;background:var(--alt);overflow:hidden;margin-top:5px}
+.bars .t i{display:block;height:100%;border-radius:6px;transition:width .4s}
+@media(max-width:860px){.calc{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="hesap"><div class="wrap">
+  <h2>Ayda kaç saatini geri alırsın?</h2>
+  <div class="calc">
+    <div>
+      <div class="sl"><label for="r1">Günde gelen soru <output id="o1"></output></label><input type="range" id="r1" min="5" max="200" step="5" value="30"></div>
+      <div class="sl"><label for="r2">Soru başına harcadığın süre <output id="o2"></output></label><input type="range" id="r2" min="1" max="10" value="3"></div>
+      <div class="sl"><label for="r3">Bir saatinin değeri <output id="o3"></output></label><input type="range" id="r3" min="100" max="1500" step="50" value="400"></div>
+      <p class="note">Varsayım: SoruPilot ile her soru, taslağı okuyup onaylamak için ortalama 15 saniye sürer.</p>
+    </div>
+    <div class="big">
+      <div class="v" id="hv">0</div><div class="l">saat / ay geri kazanılan zaman</div>
+      <div class="bars">
+        <div>Şu an: <b id="b1"></b><div class="t"><i id="t1" style="background:var(--hot)"></i></div></div>
+        <div>SoruPilot ile: <b id="b2"></b><div class="t"><i id="t2" style="background:var(--teal)"></i></div></div>
       </div>
-      <div class="box">
-        <h3>Birden fazla mağaza ya da ajans</h3>
-        <p>Birden çok mağaza yönetiyorsan, toplu fiyat için yaz.</p>
-        <p style="margin-top:16px"><a class="btn alt" href="https://t.me/SiyahKare">Telegram: @SiyahKare</a></p>
-      </div>
+      <p style="margin-top:22px;font-size:17px">Bu zamanın değeri <b id="mv"></b>, abonelik aylık <b>990 TL</b>.</p>
     </div>
-  </div></section>
+  </div>
+</div></section>
 
-  <section><div class="wrap">
-    <h2>Sık sorulanlar</h2>
-    <details><summary>Cevaplar onayım olmadan gider mi?</summary>
-      <p>Varsayılan onaylı modda hiçbir cevap sen onaylamadan gitmez. Otomatik modu açarsan sadece emin olduğu basit
-        soruları gönderir; şikâyet, iade, sağlık gibi konular her zaman onayına gelir.</p></details>
-    <details><summary>Trendyol API bilgilerim güvende mi?</summary>
-      <p>Bilgiler sunucuda şifreli saklanır ve sadece soruları okumak, cevap göndermek ve ürün bilgisini okumak için
-        kullanılır. İstediğin an panelden bağlantıyı kaldırabilirsin.</p></details>
-    <details><summary>Bilmediği bir şey sorulursa?</summary>
-      <p>Tahmin etmez. Kibar bir taslak yazar ve neyi kontrol etmen gerektiğini not olarak ekleyip sana sorar.</p></details>
-    <details><summary>Nasıl ödeme yapıyorum?</summary>
-      <p>Deneme bitince havale/EFT ya da ödeme linkiyle aylık ödersin. İstediğin zaman bırakabilirsin.</p></details>
-  </div></section>
+<style>
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:40px}
+.mode{border:1px solid var(--line);border-radius:16px;padding:26px;background:var(--card)}
+.mode .tag{font-size:13px;font-weight:700;color:var(--teal)}
+.mode h3{margin:8px 0 10px}.mode ul{margin:14px 0 0;padding-left:18px;display:grid;gap:6px;color:var(--mute)}
+.mode.dark{background:var(--deep);border-color:var(--deep);color:#fff}.mode.dark .tag{color:#9fd3d6}.mode.dark ul{color:#cfe3e4}
+@media(max-width:760px){.modes{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section style="background:var(--alt)"><div class="wrap">
+  <h2>Kontrol her zaman sende</h2>
+  <div class="modes">
+    <div class="mode"><div class="tag">Varsayılan</div><h3>Onaylı mod</h3><p>Her taslak Telegram'a gelir. Gönder, düzenle ya da atla. Sen dokunmadan hiçbir cevap yayınlanmaz.</p>
+      <ul><li>İlk haftalar için ideal</li><li>Düzenlediğin cevaplardan mağazanın üslubunu öğrenir</li><li>Panelden de onaylayabilirsin</li></ul></div>
+    <div class="mode dark"><div class="tag">Güven oturunca</div><h3>Otomatik mod</h3><p>Kargo, beden, stok gibi bilgisi net olan soruları kendisi cevaplar, sana bilgi verir. Gerisi yine onayına gelir.</p>
+      <ul><li>İade, şikâyet, hasar, sağlık: her zaman sana sorulur</li><li>İletişim bilgisi veya link içeren cevap asla otomatik gitmez</li><li>Tek tuşla onaylı moda dönersin</li></ul></div>
+  </div>
+</div></section>
 
-  <footer><div class="wrap">SoruPilot · SiyahKare · <a href="https://t.me/SiyahKare">@SiyahKare</a> ·
-    <a href="mailto:onurmutlu@gmail.com">onurmutlu@gmail.com</a></div></footer>
+<style>
+.trust{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,4vw,48px);margin-top:40px}
+.trust div{border-top:2px solid var(--teal);padding-top:18px}.trust h3{font-size:20px;margin-bottom:8px}.trust p{color:var(--mute);font-size:15.5px}
+@media(max-width:820px){.trust{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="wrap">
+  <h2>Mağazanın itibarı için tasarlandı</h2>
+  <div class="trust">
+    <div><h3>Uydurmaz</h3><p>Ürün bilgisinde ve kurallarında olmayan bir ölçüyü, uyumluluğu ya da tarihi tahmin etmez. Bilmediğinde kibar bir taslakla sana neyi kontrol etmen gerektiğini not eder.</p></div>
+    <div><h3>Trendyol kurallarına uyar</h3><p>Telefon, e-posta, web sitesi, sosyal medya ve WhatsApp yönlendirmesi içeren cevaplar engellenir. Cevap uzunluğu 10–2000 karakter sınırına göre kontrol edilir.</p></div>
+    <div><h3>Anahtarların şifreli</h3><p>Trendyol API bilgilerin sunucuda şifrelenerek saklanır; sadece soruları okumak, cevap göndermek ve ürün bilgisini okumak için kullanılır. Panelden tek tuşla bağlantıyı kaldırırsın.</p></div>
+  </div>
+</div></section>
 
-  <script>
-    fetch("/api/public").then((r) => r.json()).then((p) => {
-      if (p.bot_username) document.querySelectorAll(".js-bot").forEach((a) => { a.href = `https://t.me/${p.bot_username}?start=site`; });
-      if (p.price_text) document.querySelectorAll(".js-price").forEach((n) => { n.textContent = p.price_text; });
-      if (p.trial_days) document.querySelectorAll(".js-trial").forEach((n) => { n.textContent = p.trial_days; });
-    }).catch(() => {});
-  </script>
+<style>
+#fiyat{background:var(--deep);color:#fff}
+#fiyat h2{color:#fff}
+.price{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:40px;align-items:stretch}
+.plan{background:#fff;color:#14161a;border-radius:18px;padding:30px}
+.plan .amt{font:700 52px/1 Inter,sans-serif;margin:14px 0 4px}.plan .amt small{font-size:18px;font-weight:500;color:#5a6168}
+.plan ul{list-style:none;padding:0;margin:22px 0 26px;display:grid;gap:10px}
+.plan li{padding-left:28px;position:relative}.plan li::before{content:"";position:absolute;left:0;top:7px;width:14px;height:8px;border-left:2.5px solid #0b5d63;border-bottom:2.5px solid #0b5d63;transform:rotate(-45deg)}
+.plan .btn{background:#0b5d63}
+.agency{border:1.5px solid #3c8a8f;border-radius:18px;padding:30px;display:flex;flex-direction:column;gap:14px}
+.agency p{color:#cfe3e4}.agency .btn{background:transparent;box-shadow:inset 0 0 0 1.5px #fff;align-self:flex-start;margin-top:auto}
+@media(max-width:820px){.price{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="fiyat"><div class="wrap">
+  <h2>Tek plan, sürpriz yok</h2>
+  <div class="price">
+    <div class="plan">
+      <h3>SoruPilot</h3>
+      <div class="amt js-price">990 TL <small>/ ay</small></div>
+      <p style="color:#5a6168">İlk 7 gün ücretsiz. Kredi kartı istemez.</p>
+      <ul><li>Tüm soruların için yapay zekâ taslağı</li><li>Telegram'dan tek dokunuşla onay ve düzenleme</li><li>Onaylı ve otomatik mod</li><li>Ürün bilgisi ve mağaza kurallarıyla cevap</li><li>Satıcı paneli ve haftalık özet</li></ul>
+      <a class="btn js-bot" href="https://t.me/SiyahKare">Ücretsiz denemeyi başlat</a>
+    </div>
+    <div class="agency"><h3>Birden fazla mağaza mı yönetiyorsun?</h3><p>Ajanslar ve çok mağazalı satıcılar için toplu fiyat ve tek panelden yönetim. Kaç mağaza olduğunu yaz, sana özel teklif hazırlayalım.</p><a class="btn" href="https://t.me/SiyahKare">Telegram'dan yaz</a></div>
+  </div>
+</div></section>
+
+<style>
+.faq{max-width:820px;margin-top:36px}
+details{border-bottom:1px solid var(--line);padding:18px 0}
+summary{font-weight:600;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";color:var(--teal);font-size:22px;line-height:1}details[open] summary::after{content:"–"}
+details p{color:var(--mute);margin-top:10px}
+</style>
+<section id="sss"><div class="wrap">
+  <h2>Sık sorulanlar</h2>
+  <div class="faq" id="faq"></div>
+</div></section>
+
+<style>
+.end{background:var(--alt);text-align:center}
+.end h2{max-width:760px;margin:0 auto 18px}
+.end .cta{justify-content:center;margin-top:26px}
+footer{border-top:1px solid var(--line);padding:30px 0 44px;font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}footer a{color:inherit}
+</style>
+<section class="end"><div class="wrap">
+  <h2>Bu gece gelen soruları sabaha bırakma.</h2>
+  <p class="mute" style="font-size:18px">Kurulum 5 dakika. Trendyol bilgilerini gir, kurallarını yaz, ilk taslak Telegram'ına gelsin.</p>
+  <div class="cta"><a class="btn js-bot" href="https://t.me/SiyahKare">7 gün ücretsiz dene</a><a class="btn line" href="https://t.me/SiyahKare">Soru sor: @SiyahKare</a></div>
+</div></section>
+<footer><div class="wrap"><span>SoruPilot · SiyahKare</span><span>Telegram <a href="https://t.me/SiyahKare">@SiyahKare</a> · onurmutlu@gmail.com</span><span>SoruPilot, Trendyol'un resmî bir ürünü değildir.</span></div></footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- data ---------- */
+const RULES = {kargo: "Siparişler 1-2 iş günü içinde kargoya verilir.", iade: "14 gün içinde ücretsiz iade.", garanti: "Elektronik ürünlerde 2 yıl garanti."};
+const PRODUCTS = [
+  {id: "ayk", name: "Deri spor ayakkabı", sub: "Ayakkabı", attrs: {Materyal: "Hakiki deri", "Kalıp": "Standart", Taban: "Kauçuk"},
+   sizes: {"40": 1, "41": 1, "42": 1, "43": 0, "44": 1},
+   qs: ["Kalıbı dar mı? Normalde 42 giyiyorum.", "43 numara ne zaman gelir?", "Kargo ne zaman çıkar?", "Ürün kutusu ezik geldi, iade edebilir miyim?"]},
+  {id: "kup", name: "Porselen kupa 350 ml", sub: "Mutfak", attrs: {Materyal: "Porselen", Hacim: "350 ml", "Bulaşık makinesi": "Uygun"},
+   sizes: {"Beyaz": 1, "Siyah": 1, "Yeşil": 0},
+   qs: ["Bulaşık makinesinde yıkanır mı?", "Yeşil rengi stokta var mı?", "Mikrodalgaya girer mi?", "Toptan 200 adet alırsam fiyat ne olur?"]},
+  {id: "kul", name: "Kablosuz kulaklık", sub: "Elektronik", attrs: {Bluetooth: "5.3", "Pil süresi": "30 saat (kutu ile)", "Su geçirmezlik": "IPX4"},
+   sizes: {"Siyah": 1, "Beyaz": 1},
+   qs: ["iPhone ile uyumlu mu?", "Garantisi var mı?", "Pil kaç saat gidiyor?", "Kulaklıktan ses gelmiyor, numaranızı verir misiniz?"]}
+];
+const FAQ = [
+  ["Cevaplar onayım olmadan gider mi?", "Varsayılan onaylı modda hayır. Otomatik modu açarsan sadece bilgisi net olan basit soruları kendisi gönderir; iade, şikâyet, hasar ve sağlık konuları her zaman onayına gelir."],
+  ["Trendyol'a nasıl bağlanıyor?", "Satıcı panelinde Hesap Bilgilerim → Entegrasyon Bilgileri sayfasındaki Satıcı ID, API Key ve API Secret'ı panelimize girersin. Bağlantı anında test edilir, bilgiler şifrelenerek saklanır."],
+  ["Bilmediği bir şey sorulursa ne olur?", "Tahmin etmez. Kibar bir taslak yazar, neyi kontrol etmen gerektiğini not olarak ekler ve soruyu onayına gönderir."],
+  ["Cevabı düzeltmek istersem?", "Telegram'da Düzenle'ye basıp kendi cevabını yazarsın ya da panelden düzenlersin. Düzenlediğin cevaplar sonraki taslakların üslubunu şekillendirir."],
+  ["Telegram kullanmak zorunda mıyım?", "Onaylar Telegram'dan en hızlı şekilde gelir; aynı işlemleri web panelinden de yapabilirsin."],
+  ["Ödeme nasıl yapılıyor, taahhüt var mı?", "Deneme bitince aylık ödeme yaparsın; taahhüt yok, istediğin ay bırakırsın."]
+];
+
+/* ---------- decision engine (simulation) ---------- */
+function decide(p, text) {
+  const t = text.toLocaleLowerCase("tr");
+  const src = [], checks = [];
+  let ans, sure = true, why = "";
+  const has = (...w) => w.some((x) => t.includes(x));
+  const num = (t.match(/\b(3[5-9]|4[0-6])\b/) || [])[1];
+  const color = Object.keys(p.sizes).find((k) => t.includes(k.toLocaleLowerCase("tr")));
+  if (has("numara ver", "numaranız", "telefon", "whatsapp", "instagram", "iletişim")) {
+    sure = false; ans = "Yaşadığınız sorun için üzgünüz. Trendyol üzerinden sipariş detayınızdan bize mesaj gönderirseniz hemen ilgileneceğiz.";
+    why = "Müşteri Trendyol dışı iletişim istiyor. Kural gereği numara verilmez; arıza bildirimi olduğu için satıcıya sorulur."; src.push(["Trendyol kuralı", "w"]);
+  } else if (has("iade", "ezik", "kırık", "bozuk", "hasar", "gelmedi", "eksik", "şikayet", "şikâyet", "ses gelmiyor", "çalışmıyor")) {
+    sure = false; ans = "Yaşadığınız durum için çok üzgünüz. " + RULES.iade.replace("14 gün", "Ürünü 14 gün") + " Talebinizi hemen inceleyip size dönüş yapacağız.";
+    why = "Hasar, arıza ya da iade talebi içeriyor. Bu konular her modda satıcının onayına gelir."; src.push(["Kural: İade", ""], ["Hassas konu", "w"]);
+  } else if (has("toptan", "adet alırsam", "indirim", "pazarlık")) {
+    sure = false; ans = "İlginiz için teşekkür ederiz. Toplu alım talebinizi değerlendirip size dönüş yapacağız.";
+    why = "Fiyat ve toptan alım satıcının kararı. Asistan fiyat vermez."; src.push(["Fiyat kararı", "w"]);
+  } else if (has("kargo", "ne zaman çıkar", "ne zaman gelir") && !num && !color) {
+    ans = "Merhaba, " + RULES.kargo.charAt(0).toLocaleLowerCase("tr") + RULES.kargo.slice(1); src.push(["Kural: Kargo", ""]);
+  } else if (num || color) {
+    const key = num || color, ok = p.sizes[key];
+    if (ok === undefined) { sure = false; ans = "Merhaba, sorduğunuz seçenek bu üründe bulunmuyor. Mevcut seçenekleri ürün sayfasından görebilirsiniz."; why = "Seçenek üründe yok; yanlış anlaşılma olmasın diye satıcıya sorulur."; }
+    else if (has("kalıp", "dar", "bol", "büyük", "küçük")) {
+      ans = `Merhaba, ürünümüz ${p.attrs["Kalıp"] ? p.attrs["Kalıp"].toLocaleLowerCase("tr") + " kalıptır" : "standart ölçüdedir"}; ${key} numara giyiyorsanız ${key} numarayı rahatlıkla tercih edebilirsiniz.` + (ok ? "" : ` ${key} numara şu an stokta yok.`);
+      src.push(["Ürün: Kalıp", ""], [`Stok: ${key}`, ""]);
+    } else if (ok) { ans = `Merhaba, ${key} seçeneği şu an stoklarımızda mevcuttur. ${RULES.kargo}`; src.push([`Stok: ${key}`, ""], ["Kural: Kargo", ""]); }
+    else { sure = false; ans = `Merhaba, ${key} seçeneği şu an stokta bulunmuyor. Stok durumu güncellendiğinde ürün sayfasında görebilirsiniz.`; src.push([`Stok: ${key} yok`, ""]);
+      why = "Stokta yok ve geliş tarihi bilinmiyor. Tarih uydurulmaz; satıcı bir tarih vermek isteyebilir."; }
+  } else if (has("kalıp", "dar mı", "bol mu")) {
+    if (p.attrs["Kalıp"]) { ans = `Merhaba, ürünümüz ${p.attrs["Kalıp"].toLocaleLowerCase("tr")} kalıptır, kendi numaranızı tercih edebilirsiniz.`; src.push(["Ürün: Kalıp", ""]); }
+    else { sure = false; ans = "Merhaba, ölçü bilgisini kontrol edip size dönüş yapacağız."; why = "Üründe kalıp bilgisi yok."; }
+  } else if (has("garanti")) {
+    if (p.sub === "Elektronik") { ans = "Merhaba, ürünümüz 2 yıl garantilidir."; src.push(["Kural: Garanti", ""]); }
+    else { sure = false; ans = "Merhaba, bu ürünün garanti koşullarını kontrol edip size bilgi vereceğiz."; why = "Garanti kuralı sadece elektronik ürünler için yazılmış."; }
+  } else if (has("bulaşık")) {
+    const v = p.attrs["Bulaşık makinesi"];
+    if (v) { ans = `Merhaba, ürünümüz bulaşık makinesinde yıkamaya ${v.toLocaleLowerCase("tr")}dur.`; src.push(["Ürün: Bulaşık makinesi", ""]); }
+    else { sure = false; ans = "Merhaba, bu bilgiyi kontrol edip size dönüş yapacağız."; why = "Ürün bilgisinde yok."; }
+  } else if (has("pil", "şarj")) {
+    const v = p.attrs["Pil süresi"];
+    if (v) { ans = `Merhaba, ürünün pil süresi ${v} olarak belirtilmiştir.`; src.push(["Ürün: Pil süresi", ""]); }
+    else { sure = false; ans = "Merhaba, bu bilgiyi kontrol edip size dönüş yapacağız."; why = "Ürün bilgisinde yok."; }
+  } else if (has("su geçir", "yağmur", "ter")) {
+    const v = p.attrs["Su geçirmezlik"];
+    if (v) { ans = `Merhaba, ürünümüz ${v} sertifikalıdır; ter ve su sıçramasına dayanıklıdır.`; src.push(["Ürün: Su geçirmezlik", ""]); }
+    else { sure = false; ans = "Merhaba, bu bilgiyi kontrol edip size dönüş yapacağız."; why = "Ürün bilgisinde yok."; }
+  } else if (has("materyal", "malzeme", "deri mi", "neyden")) {
+    ans = `Merhaba, ürünümüzün materyali ${p.attrs.Materyal ? p.attrs.Materyal.toLocaleLowerCase("tr") : "ürün sayfasında belirtilmiştir"}.`; src.push(["Ürün: Materyal", ""]);
+  } else {
+    sure = false; ans = "Merhaba, sorunuz için teşekkür ederiz. Bu konuyu kontrol edip en kısa sürede size dönüş yapacağız.";
+    why = has("uyumlu", "mikrodalga") ? "Bu bilgi ürün verisinde ve kurallarda yok. Uyumluluk tahmin edilmez; satıcıya sorulur." : "Soruya dayanak bilgi bulunamadı; tahmin yerine satıcıya sorulur.";
+    src.push(["Kaynak bulunamadı", "w"]);
+  }
+  const contact = /(\d{3}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2})|https?:|www\.|@/.test(ans);
+  checks.push([`Uzunluk ${ans.length} karakter (10–2000)`, ans.length >= 10 && ans.length <= 2000]);
+  checks.push(["İletişim bilgisi / link yok", !contact]);
+  checks.push(["Trendyol dışına yönlendirme yok", true]);
+  checks.push([sure ? "Her ifade bir kaynağa dayanıyor" : "Kaynaksız iddia yok", true]);
+  return {ans, sure, src, checks, why};
+}
+
+/* ---------- lab UI ---------- */
+let cur = PRODUCTS[0], mode = "approve";
+function drawProduct() {
+  $("prods").innerHTML = PRODUCTS.map((p) => `<button type="button" data-id="${p.id}" aria-pressed="${p === cur}"><b>${esc(p.name)}</b><small>${esc(p.sub)}</small></button>`).join("");
+  const stock = Object.entries(cur.sizes).map(([k, v]) => v ? k : `<s>${esc(k)}</s>`).join(" · ");
+  $("spec").innerHTML = Object.entries(cur.attrs).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("") + `<div><span>Stok</span><b>${stock}</b></div>`;
+  $("qs").innerHTML = cur.qs.map((q) => `<button type="button">${esc(q)}</button>`).join("");
+}
+$("rules").innerHTML = Object.entries(RULES).map(([k, v]) => `<div><span>${k[0].toLocaleUpperCase("tr") + k.slice(1)}</span><b style="text-align:right">${esc(v)}</b></div>`).join("");
+function run() {
+  const q = $("qin").value.trim() || cur.qs[0];
+  const r = decide(cur, q);
+  $("oq").textContent = `“${q}”`;
+  $("oa").textContent = r.ans;
+  const auto = mode === "auto" && r.sure;
+  const v = $("ov");
+  v.className = "verdict " + (r.sure ? "ok" : "ask");
+  v.textContent = auto ? "Otomatik gönderilir, sana bilgi verilir"
+    : r.sure ? "Taslak hazır: Telegram'da tek dokunuşla onaylarsın" : "Onayına gelir: satıcının bakması gereken bir durum var";
+  $("os").innerHTML = r.src.map(([s, c]) => `<span class="chip ${c}">${esc(s)}</span>`).join("");
+  $("oc").innerHTML = r.checks.map(([s, ok]) => `<div class="${ok ? "" : "x"}">${esc(s)}</div>`).join("");
+  $("ow").textContent = r.why ? "Neden: " + r.why : (mode === "approve" ? "Bilgi net. Otomatik modda bu soru senin dokunuşun olmadan cevaplanırdı." : "");
+}
+$("prods").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; cur = PRODUCTS.find((p) => p.id === b.dataset.id); drawProduct(); $("qin").value = cur.qs[0]; run(); };
+$("qs").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; $("qin").value = b.textContent; run(); };
+$("mode").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; for (const x of $("mode").children) x.setAttribute("aria-pressed", x === b); run(); };
+$("run").onclick = run;
+$("qin").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); run(); } });
+drawProduct(); run();
+
+/* ---------- calculator ---------- */
+const fmt = (n) => Math.round(n).toLocaleString("tr-TR");
+function calc() {
+  const q = +$("r1").value, m = +$("r2").value, h = +$("r3").value;
+  $("o1").textContent = q; $("o2").textContent = m + " dk"; $("o3").textContent = fmt(h) + " TL";
+  const now = q * 30 * m / 60, after = q * 30 * 0.25 / 60, saved = now - after;
+  $("hv").textContent = fmt(saved);
+  $("b1").textContent = fmt(now) + " saat/ay"; $("b2").textContent = fmt(after) + " saat/ay";
+  $("t1").style.width = "100%"; $("t2").style.width = Math.max(2, after / now * 100) + "%";
+  $("mv").textContent = fmt(saved * h) + " TL";
+}
+for (const id of ["r1", "r2", "r3"]) $(id).addEventListener("input", calc);
+calc();
+
+/* ---------- faq ---------- */
+$("faq").innerHTML = FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
+
+/* ---------- hero simulation ---------- */
+const SCENES = [
+  {p: PRODUCTS[0], q: "Kalıbı dar mı? Normalde 42 giyiyorum."},
+  {p: PRODUCTS[2], q: "Kulaklıktan ses gelmiyor, numaranızı verir misiniz?"},
+  {p: PRODUCTS[1], q: "Bulaşık makinesinde yıkanır mı?"}
+];
+let si = 0, timers = [];
+const later = (ms, fn) => timers.push(setTimeout(fn, still ? 0 : ms));
+function scene() {
+  timers.forEach(clearTimeout); timers = [];
+  const s = SCENES[si % SCENES.length], r = decide(s.p, s.q), feed = $("feed");
+  const secs = [74, 98, 61][si % 3];
+  feed.innerHTML = `<div class="bub q"><div class="h"><span>❓ Yeni soru · ${esc(s.p.name)}</span><span>Trendyol</span></div>${esc(s.q)}</div>
+    <div class="typing" id="ty"><i></i><i></i><i></i></div>
+    <div class="bub" id="dr"><div class="h"><span>💬 Taslak</span><span>${r.sure ? "kaynaklı" : "onay gerekli"}</span></div>${esc(r.ans)}
+      <div class="src">${r.src.map(([x, c]) => `<span class="chip ${c}">${esc(x)}</span>`).join("")}</div></div>
+    ${r.why ? `<div class="bub" id="nt"><div class="h"><span>⚠️ Not</span></div>${esc(r.why)}</div>` : ""}
+    <div class="acts" id="ac"><span>✅ Gönder</span><span>✏️ Düzenle</span><span>⏭ Atla</span></div>
+    <div class="bub" id="dn"><div class="h"><span>${r.sure ? "✅ Trendyol'da yayınlandı" : "✏️ Satıcı cevabı düzenledi ve gönderdi"}</span></div>
+      Toplam süre: soru geldikten ${Math.floor(secs / 60)} dk ${secs % 60} sn sonra.</div>`;
+  const q = feed.firstElementChild;
+  let t0 = 0; $("clock").textContent = "Soru geldi · 0:00";
+  const tick = setInterval(() => { t0 = Math.min(t0 + 7, secs); $("clock").textContent = `Soru geldi · ${Math.floor(t0 / 60)}:${String(t0 % 60).padStart(2, "0")}`; if (t0 >= secs) clearInterval(tick); }, still ? 1 : 260);
+  timers.push(tick);
+  later(150, () => q.classList.add("show"));
+  later(2600, () => { $("ty").remove(); $("dr").classList.add("show"); $("nt") && $("nt").classList.add("show"); });
+  later(4200, () => $("ac").classList.add("show"));
+  later(5600, () => $("ac").children[r.sure ? 0 : 1].classList.add("on"));
+  later(6400, () => $("dn").classList.add("show"));
+  if (!still) later(10500, () => { clearInterval(tick); si++; scene(); });
+}
+scene();
+
+/* ---------- live links when served by the SoruPilot app ---------- */
+if (location.pathname === "/" && !location.hostname.endsWith("claude.ai")) {
+  fetch("/api/public").then((r) => r.ok ? r.json() : null).then((p) => {
+    if (!p) return;
+    if (p.bot_username) document.querySelectorAll(".js-bot").forEach((a) => { a.href = `https://t.me/${p.bot_username}?start=site`; });
+  }).catch(() => {});
+}
+}
+</script>
 </body>
 </html>
