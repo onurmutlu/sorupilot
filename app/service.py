@@ -18,6 +18,8 @@ from .trendyol import MAX_ANSWER, MIN_ANSWER, TrendyolClient, TrendyolError
 log = logging.getLogger("sorupilot")
 NEW_PER_CYCLE = 10          # drafts per store per poll, so one busy store cannot starve the others
 PRODUCT_TTL = 3600
+MONTH = 30 * 24 * 60 * 60   # the only subscription period Telegram allows
+RETENTION = 365 * 86400     # question history kept at most 12 months (see /gizlilik)
 
 
 class ServiceError(Exception):
@@ -39,6 +41,7 @@ class SoruPilot:
         self._products: dict[tuple[str, str], tuple[float, dict | None]] = {}
         self._playground: dict[tuple[int, str], int] = {}
         self._locks: dict[int, asyncio.Lock] = {}
+        self._pruned = 0
 
     # ---------- Trendyol access ----------
     def _default_client(self, seller_id: str, api_key: str, api_secret: str) -> TrendyolClient:
@@ -103,8 +106,15 @@ class SoruPilot:
             "plan": "paid" if store["paid_until"] > now else ("trial" if store["trial_until"] > now else
                                                                ("expired" if until else "none")),
             "days_left": _days_left(until, now), "price_text": self.settings.price_text,
-            "payment_text": self.settings.payment_text,
+            "payment_text": self.settings.payment_text, "stars_price": self.settings.stars_price,
+            "support_username": self.settings.support_username,
             "last_poll": store["last_poll"], "last_error": store["last_error"],
+            "steps": {"chat": bool(store["chat_ready"]), "connect": bool(store["seller_id"]),
+                      "rules": len(store["rules"].strip()) >= 20, "try": bool(store["tried"]),
+                      "live": bool(store["active"] and store["seller_id"])},
+            "payments": [{"amount": p["amount"], "currency": p["currency"], "recurring": bool(p["recurring"]),
+                          "paid_until": p["paid_until"], "refunded": bool(p["refunded"]),
+                          "created_at": p["created_at"]} for p in self.store.payments(owner_id, 6)],
             "week": {"answered": week.get("answered", 0) + week.get("auto_answered", 0),
                      "auto": week.get("auto_answered", 0), "pending": week.get("pending", 0),
                      "skipped": week.get("skipped", 0)},
@@ -142,6 +152,8 @@ class SoruPilot:
         if used >= 30:
             raise ServiceError("Bugünlük deneme hakkın doldu (30). Yarın tekrar deneyebilirsin.", 429)
         self._playground[(owner_id, day)] = used + 1
+        if not store["tried"]:
+            self.store.update_store(owner_id, tried=1)
         product = None
         if product_main_id and store["seller_id"]:
             product = await self._product(self.client_for(store), product_main_id.strip())
@@ -152,6 +164,11 @@ class SoruPilot:
     # ---------- polling ----------
     async def poll_all(self) -> None:
         now = int(time.time())
+        if now - self._pruned > 86400:
+            self._pruned = now
+            removed = self.store.prune(now - RETENTION)
+            if removed:
+                log.info("%s eski soru silindi", removed)
         for store in self.store.expired(now):
             self.store.update_store(store["owner_id"], expiry_notified=1)
             await self._notify(store["owner_id"], self._expired_text())
@@ -164,11 +181,64 @@ class SoruPilot:
                 log.exception("Mağaza taranamadı: %s", store["owner_id"])
 
     def _expired_text(self) -> str:
-        text = (f"⏳ <b>{self.settings.product_name}</b> deneme süren doldu; yeni sorular artık taranmıyor.\n\n"
+        text = (f"⏳ <b>{self.settings.product_name}</b> süren doldu; yeni sorular artık taranmıyor.\n\n"
                 f"Devam etmek için: {html.escape(self.settings.price_text)}")
+        if self.settings.stars_price:
+            text += f"\n\n⭐ Telegram Yıldızları ile aylık abonelik: {self.settings.stars_price} ⭐ — /abonelik"
         if self.settings.payment_text:
             text += "\n\n" + html.escape(self.settings.payment_text)
         return text
+
+    # ---------- payments (Telegram Stars subscription) ----------
+    async def invoice_link(self, owner_id: int) -> str:
+        if not self.settings.stars_price:
+            raise ServiceError("Yıldız ile ödeme şu an kapalı.", 404)
+        if not self.store.store(owner_id):
+            raise ServiceError("Hesap bulunamadı", 404)
+        return await self.api(
+            "createInvoiceLink", title=f"{self.settings.product_name} aylık"[:32],
+            description=(f"{self.settings.product_name}: Trendyol sorularına AI cevap taslağı, Telegram'dan onay. "
+                         "Her ay otomatik yenilenir, Telegram ayarlarından iptal edebilirsin.")[:255],
+            payload=f"sub:{owner_id}", currency="XTR",
+            prices=[{"label": "Aylık abonelik", "amount": self.settings.stars_price}],
+            subscription_period=MONTH)
+
+    async def on_pre_checkout(self, query: dict) -> None:
+        """Telegram asks before charging; we must answer within 10 seconds."""
+        error = ""
+        payload = query.get("invoice_payload", "")
+        if payload != f"sub:{query['from']['id']}":
+            error = "Bu ödeme bağlantısı sana ait değil. Panelden yeniden dene."
+        elif query.get("currency") != "XTR" or query.get("total_amount") != self.settings.stars_price:
+            error = "Fiyat güncellendi. Panelden yeni ödeme bağlantısı al."
+        elif not self.store.store(query["from"]["id"]):
+            error = "Önce botta /start yaz."
+        try:
+            await self.api("answerPreCheckoutQuery", pre_checkout_query_id=query["id"], ok=not error,
+                           **({"error_message": error} if error else {}))
+        except TelegramError as exc:
+            log.warning("Ödeme onayı gönderilemedi: %s", exc.description)
+
+    async def on_payment(self, owner_id: int, payment: dict) -> None:
+        charge_id = payment.get("telegram_payment_charge_id", "")
+        if not charge_id or payment.get("invoice_payload") != f"sub:{owner_id}":
+            log.warning("Tanınmayan ödeme: %s", payment.get("invoice_payload"))
+            return
+        store = self.store.store(owner_id)
+        now = int(time.time())
+        # renewals carry the new end date; fall back to one month on top of what is left
+        until = int(payment.get("subscription_expiration_date") or 0) or max(now, store["paid_until"]) + MONTH
+        if not self.store.add_payment(charge_id, owner_id, int(payment.get("total_amount", 0)),
+                                      payment.get("currency", ""), bool(payment.get("is_recurring")), until):
+            return  # already handled
+        self.store.update_store(owner_id, paid_until=max(until, store["paid_until"]), expiry_notified=0,
+                                active=1 if store["seller_id"] else store["active"])
+        renewal = payment.get("is_recurring") and not payment.get("is_first_recurring")
+        await self._notify(owner_id, ("🔁 Aboneliğin yenilendi" if renewal else "✅ Aboneliğin başladı, teşekkürler!")
+                           + f"\nBir sonraki yenileme: {time.strftime('%d.%m.%Y', time.localtime(until))}")
+        await self._tell_admins(f"💰 {'Yenileme' if renewal else 'Yeni abone'}: "
+                                f"{store['owner_name'] or owner_id} (id {owner_id}) · "
+                                f"{payment.get('total_amount')} {payment.get('currency')} · charge {charge_id}")
 
     async def poll_store(self, owner_id: int) -> int:
         lock = self._locks.setdefault(owner_id, asyncio.Lock())
@@ -313,7 +383,9 @@ class SoruPilot:
         return {"inline_keyboard": [[{"text": "📋 Paneli aç", "web_app": {"url": self.settings.webapp_url + "/app"}}]]}
 
     async def on_update(self, update: dict) -> None:
-        if "callback_query" in update:
+        if "pre_checkout_query" in update:
+            await self.on_pre_checkout(update["pre_checkout_query"])
+        elif "callback_query" in update:
             await self.on_callback(update["callback_query"])
         elif "message" in update:
             await self.on_message(update["message"])
@@ -358,6 +430,17 @@ class SoruPilot:
         name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x)
         command = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
 
+        if message.get("successful_payment"):
+            self.store.ensure_store(owner_id, name)
+            await self.on_payment(owner_id, message["successful_payment"])
+            return
+        if command == "/paysupport":
+            await self._reply(owner_id, (
+                "Ödeme desteği: <b>@" + html.escape(self.settings.support_username) + "</b> adresine yaz, "
+                "Telegram kullanıcı adını ve sorunu ekle. Aboneliği iptal etmek için: Telegram → Ayarlar → "
+                "Yıldızlarım → Abonelikler. İade koşulları: " + self.settings.webapp_url + "/sartlar"))
+            return
+
         if command == "/start":
             store, created = self.store.ensure_store(owner_id, name)
             self.store.update_store(owner_id, chat_ready=1)
@@ -368,10 +451,15 @@ class SoruPilot:
                 "Trendyol mağazana gelen müşteri sorularını birkaç dakikada fark ediyorum, ürün bilgilerine "
                 "bakarak cevap taslağı yazıp buraya gönderiyorum. Sen tek tuşla onaylıyorsun, cevap Trendyol'da "
                 "yayınlanıyor.\n\n"
-                f"Başlamak için paneli aç ve mağazanı bağla. İlk {self.settings.trial_days} gün ücretsiz."),
+                "<b>Kurulum 5 dakika:</b>\n"
+                "1. Paneli aç → Trendyol entegrasyon bilgilerini gir\n"
+                "2. Kargo, iade, beden kurallarını yaz (hazır şablon var)\n"
+                "3. Dene sekmesinde örnek bir soru sor\n"
+                "4. Taramayı başlat — yeni sorular buraya gelir\n\n"
+                f"İlk {self.settings.trial_days} gün ücretsiz, kart gerekmez."),
                 reply_markup=self._panel_markup())
             return
-        if command in ("/uzat", "/liste") and owner_id in self.settings.admin_ids:
+        if command in ("/uzat", "/liste", "/iade", "/gelir") and owner_id in self.settings.admin_ids:
             await self._admin(owner_id, command, text.split()[1:])
             return
         store = self.store.store(owner_id)
@@ -385,6 +473,9 @@ class SoruPilot:
         if command == "/panel":
             await self._reply(owner_id, "Panel:", reply_markup=self._panel_markup())
             return
+        if command == "/abonelik":
+            await self._send_plan(owner_id)
+            return
         if command == "/durum":
             v = self.view(owner_id)
             await self._reply(owner_id, (
@@ -396,7 +487,7 @@ class SoruPilot:
                 + (f"\n⚠️ {html.escape(v['last_error'])}" if v["last_error"] else "")))
             return
         if command:
-            await self._reply(owner_id, "Komutlar: /panel · /durum · /iptal")
+            await self._reply(owner_id, "Komutlar: /panel · /durum · /abonelik · /iptal · /paysupport")
             return
         if text and self.store.has_edit(owner_id):
             question_id = self.store.pop_edit(owner_id)
@@ -413,8 +504,60 @@ class SoruPilot:
             return
         await self._reply(owner_id, "Yeni sorular geldikçe buraya gönderiyorum. Ayarlar için /panel")
 
+    async def _send_plan(self, owner_id: int) -> None:
+        v = self.view(owner_id)
+        state = {"paid": f"Aboneliğin aktif, {v['days_left']} gün kaldı.",
+                 "trial": f"Ücretsiz denemedesin, {v['days_left']} gün kaldı.",
+                 "expired": "Süren doldu, yeni sorular taranmıyor.",
+                 "none": "Mağazanı bağladığında ücretsiz deneme başlar."}[v["plan"]]
+        text = f"<b>Abonelik</b>\n{state}\n\nFiyat: {html.escape(self.settings.price_text)}"
+        markup = None
+        if self.settings.stars_price:
+            try:
+                link = await self.invoice_link(owner_id)
+            except (ServiceError, TelegramError) as exc:
+                log.warning("Fatura bağlantısı oluşturulamadı: %s", exc)
+            else:
+                text += f"\n⭐ Telegram Yıldızları ile: ayda {self.settings.stars_price} ⭐, otomatik yenilenir."
+                markup = {"inline_keyboard": [[{"text": f"⭐ {self.settings.stars_price} ile abone ol", "url": link}]]}
+        if self.settings.payment_text:
+            text += "\n\n" + html.escape(self.settings.payment_text)
+        await self._reply(owner_id, text, **({"reply_markup": markup} if markup else {}))
+
     async def _admin(self, admin_id: int, command: str, args: list[str]) -> None:
         now = int(time.time())
+        if command == "/gelir":
+            lines = []
+            for label, days in (("7 gün", 7), ("30 gün", 30)):
+                rev = self.store.revenue(now - days * 86400)
+                parts = [f"{total} {cur} ({n} ödeme)" for cur, (total, n) in rev.items()] or ["0"]
+                lines.append(f"{label}: " + ", ".join(parts))
+            paying = sum(1 for s in self.store.stores() if s["paid_until"] > now)
+            trial = sum(1 for s in self.store.stores() if s["paid_until"] <= now < s["trial_until"])
+            lines.append(f"Aktif abone: {paying} · Denemede: {trial}")
+            await self._reply(admin_id, html.escape("\n".join(lines)))
+            return
+        if command == "/iade":
+            try:
+                target, charge_id = int(args[0]), args[1]
+            except (IndexError, ValueError):
+                await self._reply(admin_id, "Kullanım: /iade &lt;kullanıcı_id&gt; &lt;charge_id&gt;")
+                return
+            paid = self.store.payment(charge_id)
+            if not paid or paid["owner_id"] != target or paid["refunded"]:
+                await self._reply(admin_id, "Bu kullanıcıya ait, iade edilmemiş böyle bir ödeme yok.")
+                return
+            try:
+                await self.api("refundStarPayment", user_id=target, telegram_payment_charge_id=charge_id)
+            except TelegramError as exc:
+                await self._reply(admin_id, f"İade başarısız: {html.escape(exc.description)}")
+                return
+            self.store.mark_refunded(charge_id)
+            store = self.store.store(target)
+            self.store.update_store(target, paid_until=min(store["paid_until"], now))
+            await self._reply(admin_id, f"İade edildi: {target} · {paid['amount']} {paid['currency']}")
+            await self._notify(target, "↩️ Ödemen iade edildi. Abonelik sona erdi.")
+            return
         if command == "/liste":
             lines = []
             for s in self.store.stores():

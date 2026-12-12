@@ -56,3 +56,23 @@ button:disabled { opacity: 0.5; cursor: default; }
 .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #222; color: #fff;
   padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: 90%; z-index: 10; }
+
+.onboard h3 { margin: 0; }
+.progress { height: 6px; border-radius: 99px; background: var(--line); margin: 10px 0 6px; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.steps { list-style: none; padding: 0; margin: 0; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.steps li:first-child { border-top: 0; }
+.steps .mark { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line);
+  display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.steps li.done .mark { background: var(--ok); border-color: var(--ok); color: #fff; }
+.steps li.done .label { color: var(--muted); text-decoration: line-through; }
+.steps li.next .mark { border-color: var(--accent); color: var(--accent); }
+.steps .label { flex: 1; }
+.steps button { flex: none; }
+.stars { width: 100%; margin-top: 8px; }
+.paylist { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.paylist li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .progress i { transition: none; } }
+
+a { color: var(--accent); }

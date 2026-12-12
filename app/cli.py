@@ -16,7 +16,9 @@ from .trendyol import TrendyolClient, TrendyolError
 COMMANDS = [
     {"command": "panel", "description": "Paneli aç: mağaza bağla, ayarlar"},
     {"command": "durum", "description": "Bağlantı, abonelik ve son 7 gün"},
+    {"command": "abonelik", "description": "Abonelik durumu ve ödeme"},
     {"command": "iptal", "description": "Cevap düzenlemeyi iptal et"},
+    {"command": "paysupport", "description": "Ödeme desteği"},
 ]
 
 
@@ -27,7 +29,7 @@ async def setup(settings: Settings) -> None:
         me = await api("getMe")
         if settings.telegram_mode == "webhook":
             await api("setWebhook", url=f"{settings.webapp_url}/telegram/webhook",
-                      secret_token=settings.webhook_secret, allowed_updates=["message", "callback_query"])
+                      secret_token=settings.webhook_secret, allowed_updates=["message", "callback_query", "pre_checkout_query"])
         else:
             await api("deleteWebhook")
         await api("setChatMenuButton", menu_button={"type": "web_app", "text": "Panel",

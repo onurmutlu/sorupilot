@@ -18,6 +18,23 @@
   };
   let session = storage.get();
   let state = null;
+  let botUsername = "";
+
+  const TEMPLATES = {
+    giyim: "Kargo: Siparişler 1-3 iş günü içinde kargoya verilir.\nİade: Teslimattan itibaren 14 gün içinde ücretsiz iade. Ürün kullanılmamış ve etiketi üzerinde olmalı.\nBeden: Kalıplarımız standarttır. İki beden arasında kalırsanız bir büyük beden öneririz. Ölçüler ürün görselindeki beden tablosunda.\nKumaş ve yıkama: Ürün açıklamasındaki bilgiye göre cevap ver; yazmıyorsa kontrol edip döneceğimizi söyle.\nStok: Bedeni görünmeyen ürün tükenmiştir; yeniden gelme tarihi için söz verme.",
+    ayakkabi: "Kargo: Siparişler 1-3 iş günü içinde kargoya verilir.\nİade: Teslimattan itibaren 14 gün içinde ücretsiz iade. Ürün giyilmemiş olmalı ve kutusuyla gönderilmeli.\nNumara: Kalıplarımız standarttır, her zamanki numaranızı alabilirsiniz. Geniş ayak için bir büyük numara öneririz.\nMalzeme: Ürün açıklamasındaki bilgiye göre cevap ver.\nDeğişim: Numara değişimi iade ve yeni sipariş şeklinde yapılır.",
+    elektronik: "Kargo: Siparişler 1-2 iş günü içinde kargoya verilir.\nGaranti: Ürünlerimiz 2 yıl garantilidir, fatura ürünle birlikte gönderilir.\nİade: Teslimattan itibaren 14 gün içinde iade. Kutu ve aksesuarlar eksiksiz olmalı.\nUyumluluk: Ürün açıklamasında yazmayan bir uyumluluk için kesin cevap verme; kontrol edip döneceğimizi söyle.\nKurulum: Kurulum hizmetimiz yoktur.",
+    kozmetik: "Kargo: Siparişler 1-2 iş günü içinde kargoya verilir.\nİade: Hijyen nedeniyle ambalajı açılmış ürünler iade alınamaz; açılmamış ürünler 14 gün içinde iade edilebilir.\nSon kullanma tarihi: Gönderdiğimiz ürünlerin son kullanma tarihi en az 12 ay ileridir.\nOrijinallik: Tüm ürünlerimiz orijinal ve faturalıdır.\nSağlık: Alerji, hamilelik ya da cilt hastalığı sorularında tavsiye verme; doktora danışmalarını öner.",
+    ev: "Kargo: Siparişler 1-3 iş günü içinde kargoya verilir.\nİade: Teslimattan itibaren 14 gün içinde ücretsiz iade. Ürün kullanılmamış ve orijinal ambalajında olmalı.\nÖlçüler: Ürün açıklamasındaki ölçülere göre cevap ver; yazmıyorsa kontrol edip döneceğimizi söyle.\nMontaj: Kurulum kılavuzu kutudan çıkar, montaj hizmetimiz yoktur.\nHasar: Kargoda hasar gören ürün için teslimatta tutanak tutulmasını ve bize yazılmasını iste.",
+  };
+
+  const STEPS = [
+    ["chat", "Botla sohbeti başlat", "Onay mesajları Telegram'a gelir.", null],
+    ["connect", "Trendyol mağazanı bağla", "Entegrasyon bilgileri, 1 dakika.", "setup"],
+    ["rules", "Mağaza kurallarını yaz", "Kargo, iade, beden… Hazır şablon var.", "setup"],
+    ["try", "Örnek bir soru dene", "Cevabı Trendyol'a göndermeden gör.", "try"],
+    ["live", "Taramayı başlat", "Yeni sorular Telegram'a düşmeye başlar.", "setup"],
+  ];
 
   const STATUS = { pending: "Onay bekliyor", sending: "Gönderiliyor", answered: "Cevaplandı",
     auto_answered: "Otomatik cevaplandı", skipped: "Atlandı", failed: "Gönderilemedi" };
@@ -78,6 +95,106 @@
   };
 
   // ---------------------------------------------------------------- rendering
+  function renderOnboarding() {
+    const steps = state.steps || {};
+    const done = STEPS.filter(([key]) => steps[key]).length;
+    const box = $("onboard");
+    box.hidden = done === STEPS.length;
+    if (box.hidden) return;
+    $("onboard-count").textContent = `${done}/${STEPS.length}`;
+    $("onboard-bar").style.width = `${(done / STEPS.length) * 100}%`;
+    const list = $("onboard-steps");
+    list.innerHTML = "";
+    let nextMarked = false;
+    STEPS.forEach(([key, title, hint, tab], i) => {
+      const li = el("li");
+      const isNext = !steps[key] && !nextMarked;
+      if (steps[key]) li.classList.add("done");
+      if (isNext) { li.classList.add("next"); nextMarked = true; }
+      const label = el("div", "label");
+      label.append(el("b", "", title), el("div", "muted small", hint));
+      li.append(el("span", "mark", steps[key] ? "✓" : String(i + 1)), label);
+      if (isNext) {
+        const go = el("button", "primary", "Yap");
+        go.onclick = () => {
+          if (key === "chat") {
+            if (inTelegram && tg.close) tg.close();
+            else if (botUsername) window.open(`https://t.me/${botUsername}?start=panel`, "_blank", "noopener");
+            return;
+          }
+          if (key === "live") { $("toggle-active").click(); return; }
+          show(tab);
+          const target = { connect: "connect-form", rules: "rules-template", try: "try-form" }[key];
+          if (target) {
+            $(target).scrollIntoView({ behavior: "smooth", block: "center" });
+            if (key === "rules") $("rules-template").focus({ preventScroll: true });
+            if (key === "connect") { const f = $("connect-form").elements.seller_id; if (f) f.focus({ preventScroll: true }); }
+          }
+        };
+        li.append(go);
+      }
+      list.append(li);
+    });
+  }
+
+  function renderPlan() {
+    const plan = $("plan-box");
+    plan.innerHTML = "";
+    plan.append(el("h3", "", "Abonelik"));
+    const line = { paid: `Aboneliğin aktif. Kalan: ${state.days_left} gün.`,
+      trial: `Ücretsiz denemedesin. Kalan: ${state.days_left} gün.`,
+      expired: "Süren doldu, yeni sorular taranmıyor.",
+      none: "Mağazanı bağladığında ücretsiz deneme başlar." }[state.plan];
+    plan.append(el("p", "", line), el("p", "", `Fiyat: ${state.price_text}`));
+    if (state.stars_price) {
+      const buy = el("button", "primary stars",
+        state.plan === "paid" ? "⭐ Aboneliği yönet" : `⭐ ${state.stars_price} Yıldız ile abone ol`);
+      buy.onclick = () => busy(buy, subscribe);
+      plan.append(buy, el("p", "muted small",
+        "Her ay otomatik yenilenir. İptal: Telegram → Ayarlar → Yıldızlarım → Abonelikler."));
+    }
+    if (state.payment_text) plan.append(el("p", "muted small", `Havale/EFT: ${state.payment_text}`));
+    if (state.payments && state.payments.length) {
+      const list = el("ul", "paylist");
+      for (const p of state.payments) {
+        const li = el("li");
+        li.append(el("span", "", new Date(p.created_at * 1000).toLocaleDateString("tr-TR")),
+          el("span", "", `${p.amount} ${p.currency === "XTR" ? "⭐" : p.currency}${p.refunded ? " · iade" : ""}`));
+        list.append(li);
+      }
+      plan.append(el("b", "small", "Ödemeler"), list);
+    }
+    const support = state.support_username || "SiyahKare";
+    const help = el("p", "muted small");
+    const a = el("a", "", `@${support}`);
+    a.href = `https://t.me/${support}`; a.target = "_blank"; a.rel = "noopener";
+    const terms = el("a", "", "Şartlar ve iade");
+    terms.href = "/sartlar"; terms.target = "_blank";
+    help.append("Ödeme sorunu: ", a, " · ", terms);
+    plan.append(help);
+  }
+
+  async function subscribe() {
+    if (state.plan === "paid") {
+      toast("Yönetim ve iptal: Telegram → Ayarlar → Yıldızlarım → Abonelikler.");
+      return;
+    }
+    const { invoice_link: link } = await api("/api/subscribe", { method: "POST" });
+    if (inTelegram && tg.openInvoice) {
+      tg.openInvoice(link, (status) => {
+        if (status === "paid") { toast("Teşekkürler! Abonelik başlatılıyor…"); setTimeout(refresh, 2500); }
+        else if (status === "failed") toast("Ödeme tamamlanamadı.");
+      });
+    } else {
+      window.open(link, "_blank", "noopener");
+      toast("Ödeme Telegram'da açıldı. Tamamlayınca bu sayfayı yenile.");
+    }
+  }
+
+  async function refresh() {
+    try { render(await api("/api/me")); } catch (err) { toast(err.message); }
+  }
+
   function render(next) {
     state = next;
     const badge = { paid: "Abone", trial: `Deneme · ${state.days_left} gün`, expired: "Süre doldu", none: "Kurulum" };
@@ -95,7 +212,7 @@
     if (!state.connected) alerts.push("Başlamak için Mağaza sekmesinden Trendyol bağlantısını yap.");
     if (state.connected && !state.chat_ready) alerts.push("Onay mesajlarını alabilmek için botla sohbette /start yaz.");
     if (state.last_error) alerts.push(state.last_error);
-    if (state.plan === "expired") alerts.push("Deneme süren doldu. Abonelik sekmesine bak.");
+    if (state.plan === "expired") alerts.push("Süren doldu, yeni sorular taranmıyor. Abonelik sekmesinden devam et.");
     for (const text of alerts) status.append(el("div", "alert", text));
 
     $("connected-box").hidden = !state.connected;
@@ -112,15 +229,8 @@
     $("toggle-active").textContent = state.active ? "Durdur" : "Başlat";
     $("toggle-active").disabled = !state.connected;
 
-    const plan = $("plan-box");
-    plan.innerHTML = "";
-    plan.append(el("h3", "", "Abonelik"));
-    const line = { paid: `Aboneliğin aktif. Kalan: ${state.days_left} gün.`,
-      trial: `Ücretsiz denemedesin. Kalan: ${state.days_left} gün.`,
-      expired: "Deneme süren doldu, yeni sorular taranmıyor.",
-      none: "Mağazanı bağladığında ücretsiz deneme başlar." }[state.plan];
-    plan.append(el("p", "", line), el("p", "", `Fiyat: ${state.price_text}`));
-    if (state.payment_text) plan.append(el("p", "muted small", state.payment_text));
+    renderPlan();
+    renderOnboarding();
   }
 
   function renderQuestions(rows) {
@@ -210,6 +320,16 @@
 
     const settings = $("settings-form");
     settings.oninput = () => { settings.dataset.dirty = "1"; };
+    $("rules-template").onchange = (e) => {
+      const text = TEMPLATES[e.target.value];
+      if (!text) return;
+      const rules = settings.elements.rules;
+      if (rules.value.trim() && !window.confirm("Mevcut kuralların şablonla değiştirilsin mi?")) { e.target.value = ""; return; }
+      rules.value = text;
+      settings.dataset.dirty = "1";
+      $("template-hint").hidden = false;
+      rules.focus();
+    };
     settings.onsubmit = (event) => {
       event.preventDefault();
       const f = event.target;
@@ -245,12 +365,14 @@
           + `\n\n${res.confident ? "✅ Otomatik modda kendisi gönderirdi." : "⚠️ Onayına gelirdi."}`
           + (res.note ? `\nNot: ${res.note}` : "")
           + (f.elements.product_main_id.value && !res.product_found ? "\nÜrün bulunamadı, sadece kurallar kullanıldı." : "");
+        if (!state.steps.try) refresh();
       });
     };
   }
 
   async function start() {
     $("login").hidden = true;
+    fetch("/api/public").then((r) => r.json()).then((p) => { botUsername = p.bot_username || ""; }).catch(() => {});
     try {
       render(await api("/api/me"));
       $("app").hidden = false;

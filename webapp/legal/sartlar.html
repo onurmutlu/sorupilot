@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kullanım Şartları — {{product}}</title>
+  <style>
+    body { margin: 0; background: #faf8f4; color: #16161a; font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 22px 80px; }
+    a { color: #c25e0c; }
+    h1 { font-size: 32px; line-height: 1.15; margin: 10px 0 6px; }
+    h2 { font-size: 21px; margin: 34px 0 8px; }
+    .muted { color: #5f5f6b; font-size: 15px; }
+  </style>
+</head>
+<body>
+<main>
+  <a href="/">← {{product}}</a>
+  <h1>Kullanım Şartları</h1>
+  <p class="muted">Son güncelleme: 12 Aralık 2026</p>
+
+  <p>{{product}}, {{operator}} tarafından sunulan, Trendyol satıcılarının müşteri sorularına yapay zekâ yardımıyla cevap
+    taslağı hazırlayan bir yazılım hizmetidir. Hizmeti kullanarak bu şartları kabul etmiş olursun.</p>
+
+  <h2>1. Hizmet</h2>
+  <p>{{product}} mağazanın cevap bekleyen sorularını düzenli aralıklarla kontrol eder, ürün bilgisi ve senin yazdığın
+    kurallarla taslak üretir ve Telegram'dan onayına sunar. Otomatik modu açarsan, emin olduğu cevapları onayın olmadan
+    gönderebilir. {{product}} bağımsız bir yazılımdır; Trendyol ile ortaklığı yoktur.</p>
+
+  <h2>2. Senin sorumlulukların</h2>
+  <ul>
+    <li>Trendyol hesabını ve API bilgilerini kullanma yetkin olmalı.</li>
+    <li>Mağaza kurallarını doğru ve güncel tutmalısın; asistan cevaplarını bu kurallara dayandırır.</li>
+    <li>Yayınlanan cevaplar senin mağazan adına yayınlanır ve sorumluluğu sana aittir. Önemli konularda onaylı modu kullanmanı öneririz.</li>
+    <li>Trendyol'un satıcı kurallarına ve yürürlükteki mevzuata uymalısın.</li>
+  </ul>
+
+  <h2>3. Yapay zekâ cevapları</h2>
+  <p>Taslaklar yapay zekâ tarafından üretilir ve hata içerebilir. Asistan emin olmadığı, şikâyet, iade veya sağlık içeren
+    soruları her zaman onayına gönderecek şekilde ayarlanmıştır; yine de gönderilen her cevabın doğruluğunu garanti
+    etmeyiz.</p>
+
+  <h2>4. Ücretsiz deneme</h2>
+  <p>Mağazanı bağladığında {{trial_days}} günlük ücretsiz deneme başlar. Deneme bitince otomatik ücret alınmaz; tarama
+    durur ve sana haber veririz.</p>
+
+  <h2>5. Abonelik ve ödeme</h2>
+  <ul>
+    <li><b>Telegram Yıldızları:</b> abonelik 30 günlüktür ve iptal edene kadar her ay otomatik yenilenir. İptal için
+      Telegram → Ayarlar → Yıldızlarım → Abonelikler. İptal ettiğinde ödenmiş dönemin sonuna kadar kullanmaya devam edersin.</li>
+    <li><b>Havale/EFT:</b> ödeme ulaştığında aboneliğin elle uzatılır.</li>
+    <li>Fiyat değişikliklerini en az 30 gün önceden bildiririz; mevcut dönemin fiyatı değişmez.</li>
+  </ul>
+
+  <h2>6. İade</h2>
+  <p>İlk ödemenden sonraki 14 gün içinde, gerekçe belirtmeden iade isteyebilirsin. Sonraki yenilemelerde, o döneme ait
+    hizmet kullanılmadıysa iade yapılır. Telegram Yıldızları ile yapılan ödemeler Yıldız olarak iade edilir. Talepler için
+    botta /paysupport yaz ya da <a href="https://t.me/{{support}}">@{{support}}</a> adresine ulaş.</p>
+
+  <h2>7. Hizmetin durdurulması</h2>
+  <p>Trendyol API bilgilerinin reddedilmesi, kötüye kullanım ya da bu şartların ihlali durumunda hizmeti durdurabiliriz.
+    Hesabını istediğin zaman kapatabilirsin; panelden bağlantıyı kaldırdığında API anahtarların silinir.</p>
+
+  <h2>8. Sorumluluğun sınırı</h2>
+  <p>Hizmet "olduğu gibi" sunulur. Trendyol API'sindeki kesintiler, değişiklikler veya üçüncü taraf hizmetlerden doğan
+    aksaklıklardan sorumlu değiliz. Yasal olarak izin verilen ölçüde, sorumluluğumuz son 3 ayda ödediğin abonelik
+    bedeliyle sınırlıdır.</p>
+
+  <h2>9. Kişisel veriler</h2>
+  <p>Verilerinin nasıl işlendiği <a href="/gizlilik">Gizlilik ve KVKK Aydınlatma Metni</a>'nde anlatılır.</p>
+
+  <h2>10. İletişim</h2>
+  <p><a href="https://t.me/{{support}}">@{{support}}</a> · {{email}} · {{url}}</p>
+</main>
+</body>
+</html>
