@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SoruPilot — Trendyol müşteri sorularına dakikalar içinde cevap</title>
+  <meta property="og:title" content="SoruPilot — Trendyol sorularına dakikalar içinde cevap">
+  <meta property="og:description" content="Yapay zekâ cevabı yazar, sen Telegram'dan tek tuşla onaylarsın. 7 gün ücretsiz.">
+  <meta name="theme-color" content="#f27a1a">
   <meta name="description" content="Trendyol mağazana gelen müşteri sorularını yapay zekâ ürün bilgilerinle cevaplar, sen Telegram'dan tek tuşla onaylarsın.">
   <style>
     :root { --ink: #16161a; --muted: #5f5f6b; --line: #e6e3dd; --bg: #faf8f4; --accent: #f27a1a; --soft: #fff1e4; }
@@ -46,6 +49,7 @@
     details p { color: var(--muted); margin: 10px 0 0; }
     footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
     footer a { color: inherit; }
+    .stars-line { margin: 0 0 6px; color: var(--muted); font-size: 15px; }
     @media (max-width: 820px) { .hero, .grid, .price { grid-template-columns: 1fr; } .hero { padding-top: 20px; } }
   </style>
 </head>
@@ -65,7 +69,7 @@
           <a class="btn js-bot" href="#">Telegram'da başla</a>
           <a class="btn alt" href="#nasil">Nasıl çalışır?</a>
         </div>
-        <p class="fine"><span class="js-trial">7</span> gün ücretsiz · Kredi kartı yok · 5 dakikada kurulum</p>
+        <p class="fine"><span class="js-trial">7</span> gün ücretsiz · Kart gerekmez · 5 dakikada kurulum</p>
       </div>
       <div class="phone" aria-hidden="true">
         <div class="msg q"><b>❓ Yeni soru · Erkek Spor Ayakkabı</b>Kalıbı dar mı? Normalde 42 giyiyorum.</div>
@@ -106,11 +110,14 @@
       <div class="box main">
         <h3>SoruPilot</h3>
         <div class="amount js-price">Aylık 990 TL</div>
+        <p class="stars-line js-stars" hidden>ya da Telegram'da <b><span class="js-stars-n"></span> ⭐</b> / ay, otomatik yenilenir</p>
         <ul>
           <li>Sınırsız soru taslağı</li>
           <li>Telegram'dan tek tuşla onay</li>
           <li>Onaylı ya da otomatik mod</li>
           <li>Ürün bilgisi ve mağaza kurallarıyla cevap</li>
+          <li>Kategoriye göre hazır kural şablonları</li>
+          <li>İstediğin an iptal, taahhüt yok</li>
         </ul>
         <a class="btn js-bot" href="#"><span class="js-trial">7</span> gün ücretsiz dene</a>
       </div>
@@ -133,17 +140,37 @@
     <details><summary>Bilmediği bir şey sorulursa?</summary>
       <p>Tahmin etmez. Kibar bir taslak yazar ve neyi kontrol etmen gerektiğini not olarak ekleyip sana sorar.</p></details>
     <details><summary>Nasıl ödeme yapıyorum?</summary>
-      <p>Deneme bitince havale/EFT ya da ödeme linkiyle aylık ödersin. İstediğin zaman bırakabilirsin.</p></details>
+      <p>Deneme bitince panelden ya da botta /abonelik yazarak Telegram Yıldızları ile aylık abone olursun; her ay
+        otomatik yenilenir, Telegram ayarlarından tek tuşla iptal edersin. İstersen havale/EFT ile de ödeyebilirsin.</p></details>
+    <details><summary>Kurulum ne kadar sürer, teknik bilgi gerekir mi?</summary>
+      <p>Yaklaşık 5 dakika. Trendyol satıcı panelinden entegrasyon bilgilerini kopyalarsın, kategorini seçip hazır kural
+        şablonunu kendi mağazana göre düzeltirsin, örnek bir soruyla denersin. Panel her adımı gösterir.</p></details>
+    <details><summary>Müşteri soruları nereye gidiyor?</summary>
+      <p>Sorular cevap taslağı yazılması için yapay zekâ sağlayıcısına (Anthropic) gönderilir ve eğitim için kullanılmaz.
+        Ayrıntılar <a href="/gizlilik">Gizlilik ve KVKK</a> sayfasında.</p></details>
+    <details><summary>Deneme bitince ne olur?</summary>
+      <p>Otomatik ücret alınmaz. Tarama durur, sana Telegram'dan haber verilir. Abone olursan kaldığın yerden devam eder.</p></details>
   </div></section>
 
-  <footer><div class="wrap">SoruPilot · SiyahKare · <a href="https://t.me/SiyahKare">@SiyahKare</a> ·
-    <a href="mailto:onurmutlu@gmail.com">onurmutlu@gmail.com</a></div></footer>
+  <footer><div class="wrap">SoruPilot · <span class="js-operator">SiyahKare</span> ·
+    <a href="https://t.me/SiyahKare" class="js-support">@SiyahKare</a> ·
+    <a href="mailto:onurmutlu@gmail.com" class="js-email">onurmutlu@gmail.com</a> ·
+    <a href="/gizlilik">Gizlilik ve KVKK</a> · <a href="/sartlar">Kullanım şartları</a>
+    <p class="fine">SoruPilot bağımsız bir yazılımdır; Trendyol ile bir ortaklığı yoktur. Trendyol, sahibinin tescilli markasıdır.</p>
+  </div></footer>
 
   <script>
     fetch("/api/public").then((r) => r.json()).then((p) => {
       if (p.bot_username) document.querySelectorAll(".js-bot").forEach((a) => { a.href = `https://t.me/${p.bot_username}?start=site`; });
       if (p.price_text) document.querySelectorAll(".js-price").forEach((n) => { n.textContent = p.price_text; });
       if (p.trial_days) document.querySelectorAll(".js-trial").forEach((n) => { n.textContent = p.trial_days; });
+      if (p.stars_price) document.querySelectorAll(".js-stars").forEach((n) => {
+        n.hidden = false; n.querySelector(".js-stars-n").textContent = p.stars_price; });
+      if (p.operator_name) document.querySelectorAll(".js-operator").forEach((n) => { n.textContent = p.operator_name; });
+      if (p.support_username) document.querySelectorAll(".js-support").forEach((a) => {
+        a.textContent = "@" + p.support_username; a.href = "https://t.me/" + p.support_username; });
+      if (p.contact_email) document.querySelectorAll(".js-email").forEach((a) => {
+        a.textContent = p.contact_email; a.href = "mailto:" + p.contact_email; });
     }).catch(() => {});
   </script>
 </body>

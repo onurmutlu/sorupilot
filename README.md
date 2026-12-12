@@ -32,7 +32,7 @@ Trendyol sorular için webhook sunmuyor, bu yüzden periyodik tarama yapılıyor
    **Volume ekle**, mount path `/srv/data` (yoksa her deploy'da veritabanı silinir).
 4. **Telegram'ı bağla:** Railway shell'de ya da yerelde aynı env ile:
    ```bash
-   python -m app.cli setup
+   python -m app.cli setup     # webhook + ödeme güncellemeleri + Panel butonu + komutlar
    ```
 5. Bota `/start` yaz → Paneli aç → Trendyol bilgilerini gir → kuralları yaz.
 
@@ -53,8 +53,28 @@ python -m app.cli trendyol SATICI_ID API_KEY API_SECRET
 ## Satış ve ödeme
 
 - Mağaza bağlanınca `TRIAL_DAYS` gün (varsayılan 7) ücretsiz deneme başlar; sana Telegram'dan bildirim gelir.
-- Deneme bitince satıcıya `PAYMENT_TEXT` (IBAN / ödeme linki) gönderilir, tarama durur.
-- Ödeme gelince bota: `/uzat <kullanıcı_id> 30` · tüm mağazalar: `/liste` (sadece `ADMIN_IDS`).
+- **Telegram Yıldızları (otomatik):** `STARS_PRICE` doluysa satıcı panelden ya da `/abonelik` ile aylık abone olur.
+  Telegram her ay otomatik yeniler, ödeme gelince abonelik kendiliğinden uzar ve sana `💰` bildirimi düşer.
+  Satıcı iptali Telegram → Ayarlar → Yıldızlarım'dan yapar. Kazanılan Yıldızları @BotFather → Bot → Balance'tan
+  (Fragment üzerinden) çekersin.
+- **Havale/EFT (elle):** `PAYMENT_TEXT` gösterilir; ödeme gelince `/uzat <kullanıcı_id> 30`.
+- Deneme ya da abonelik bitince tarama durur, satıcıya ödeme seçenekleri gönderilir.
+
+Admin komutları (sadece `ADMIN_IDS`): `/liste` · `/gelir` (7/30 gün gelir, abone sayısı) ·
+`/uzat <id> <gün>` · `/iade <id> <charge_id>` (Yıldız iadesi; charge_id `💰` bildiriminde yazar).
+Satıcı komutları: `/panel` · `/durum` · `/abonelik` · `/paysupport` (Telegram ödeme kuralı gereği zorunlu).
+
+## Satış sitesi ve yasal sayfalar
+
+`/` satış sayfası · `/app` panel · `/gizlilik` KVKK aydınlatma metni · `/sartlar` kullanım şartları ve iade.
+Yasal metinlerdeki unvan ve iletişim bilgileri `OPERATOR_NAME`, `CONTACT_EMAIL`, `SUPPORT_USERNAME`'den gelir.
+Şirket kurulunca unvanı güncelle; yayına almadan önce bir hukukçuya okutman önerilir.
+Soru geçmişi 12 aydan sonra otomatik silinir (gizlilik metnindeki taahhüt).
+
+## Onboarding
+
+Panel ilk açılışta 5 adımlı kurulum kartı gösterir (bot sohbeti → Trendyol bağlantısı → kurallar → deneme → tarama)
+ve hepsi tamamlanınca kaybolur. Kurallar için 5 kategoride hazır şablon var (giyim, ayakkabı, elektronik, kozmetik, ev).
 
 ## Test
 
