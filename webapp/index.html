@@ -22,6 +22,12 @@
     </section>
 
     <div id="app" hidden>
+      <section id="onboard" class="card onboard" hidden>
+        <div class="row between"><h3>Kurulum</h3><span class="muted small" id="onboard-count"></span></div>
+        <div class="progress"><i id="onboard-bar"></i></div>
+        <ol id="onboard-steps" class="steps"></ol>
+      </section>
+
       <section id="status" class="card status"></section>
 
       <nav class="tabs">
@@ -66,6 +72,18 @@
               <option value="auto">Otomatik: emin olduğu cevapları kendisi gönderir, gerisi onaya gelir</option>
             </select>
           </label>
+          <label>Hazır şablon
+            <select id="rules-template">
+              <option value="">Kategorini seç, kurallar dolsun…</option>
+              <option value="giyim">Giyim</option>
+              <option value="ayakkabi">Ayakkabı ve çanta</option>
+              <option value="elektronik">Elektronik</option>
+              <option value="kozmetik">Kozmetik ve kişisel bakım</option>
+              <option value="ev">Ev ve yaşam</option>
+            </select>
+          </label>
+          <p class="muted small" id="template-hint" hidden>Şablon dolduruldu. Süreleri ve koşulları kendi mağazana göre
+            düzelt, sonra Kaydet. Asistan sadece burada yazanı söyler.</p>
           <label>Mağaza kuralları
             <textarea name="rules" rows="7" maxlength="4000" placeholder="Kargo: Siparişler 1-2 iş günü içinde kargoya verilir.
 İade: 14 gün içinde ücretsiz iade.

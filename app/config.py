@@ -33,10 +33,14 @@ class Settings:
     trendyol_base_url: str = "https://apigw.trendyol.com"
     integrator_name: str = "SiyahKare"        # User-Agent: "{sellerId} - {integrator_name}"
     poll_interval: int = 120                  # seconds between question checks per store
-    # plans (billed by hand: IBAN / payment link, extended by an admin with /uzat)
+    # plans: Telegram Stars monthly subscription (automatic) and/or IBAN by hand, extended with /uzat
     trial_days: int = 7
     price_text: str = "Aylık 990 TL"
     payment_text: str = ""                    # shown when the trial ends: IBAN, Shopier link, contact
+    stars_price: int = 0                      # monthly Telegram Stars subscription; 0 = Stars payments off
+    operator_name: str = "SiyahKare"          # shown on the site and legal pages
+    contact_email: str = ""
+    support_username: str = "SiyahKare"       # Telegram username for /paysupport and the site
     admin_ids: frozenset[int] = frozenset()
     db_path: str = "data/sorupilot.sqlite3"
     init_data_max_age: int = 86400
@@ -64,6 +68,10 @@ class Settings:
             trial_days=int(env("TRIAL_DAYS", "7")),
             price_text=env("PRICE_TEXT", "Aylık 990 TL"),
             payment_text=env("PAYMENT_TEXT", ""),
+            stars_price=int(env("STARS_PRICE", "0") or 0),
+            operator_name=env("OPERATOR_NAME", "SiyahKare"),
+            contact_email=env("CONTACT_EMAIL", ""),
+            support_username=env("SUPPORT_USERNAME", "SiyahKare").lstrip("@"),
             admin_ids=frozenset(int(x) for x in env("ADMIN_IDS", "").replace(" ", "").split(",") if x),
             db_path=env("DB_PATH", "data/sorupilot.sqlite3"),
         )
@@ -84,5 +92,7 @@ class Settings:
             raise ConfigError("LLM_API_KEY gerekli")
         if not re.fullmatch(r"[A-Za-z0-9]{1,30}", self.integrator_name):
             raise ConfigError("INTEGRATOR_NAME en fazla 30 harf/rakam olmalı (Trendyol User-Agent kuralı)")
+        if not 0 <= self.stars_price <= 10000:
+            raise ConfigError("STARS_PRICE 0 (kapalı) ile 10000 arasında olmalı")
         if self.poll_interval < 30:
             raise ConfigError("POLL_INTERVAL en az 30 saniye olmalı")

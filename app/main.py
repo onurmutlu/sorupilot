@@ -4,11 +4,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hmac
+import html
 import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -78,7 +79,7 @@ async def _telegram_loop(service: SoruPilot, api) -> None:
     while True:
         try:
             updates = await api("getUpdates", offset=offset, timeout=30,
-                                allowed_updates=["message", "callback_query"])
+                                allowed_updates=["message", "callback_query", "pre_checkout_query"])
         except TelegramError as exc:
             await asyncio.sleep(max(exc.retry_after, 5))
             continue
@@ -150,7 +151,9 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
     @app.get("/api/public")
     async def public():
         return {"product_name": settings.product_name, "bot_username": settings.bot_username,
-                "trial_days": settings.trial_days, "price_text": settings.price_text}
+                "trial_days": settings.trial_days, "price_text": settings.price_text,
+                "stars_price": settings.stars_price, "operator_name": settings.operator_name,
+                "contact_email": settings.contact_email, "support_username": settings.support_username}
 
     @app.post("/api/auth/telegram")
     async def telegram_login(body: TelegramLogin):
@@ -215,6 +218,14 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
                    authorization: str | None = Header(None)):
         return await service.skip(owner(x_telegram_init_data, authorization), question_id)
 
+    @app.post("/api/subscribe")
+    async def subscribe(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        try:
+            link = await service.invoice_link(owner(x_telegram_init_data, authorization))
+        except TelegramError as exc:
+            raise ServiceError(f"Ödeme bağlantısı oluşturulamadı: {exc.description}", 502) from None
+        return {"invoice_link": link}
+
     @app.post("/api/try")
     async def try_draft(body: Try, x_telegram_init_data: str | None = Header(None),
                         authorization: str | None = Header(None)):
@@ -235,6 +246,17 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
     @app.get("/")
     async def site():
         return FileResponse(WEBAPP_DIR / "site.html", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/gizlilik")
+    @app.get("/sartlar")
+    async def legal(request: Request):
+        name = request.url.path.strip("/")
+        page = (WEBAPP_DIR / "legal" / f"{name}.html").read_text(encoding="utf-8")
+        for key, value in {"{{operator}}": settings.operator_name, "{{product}}": settings.product_name,
+                           "{{email}}": settings.contact_email or "—", "{{support}}": settings.support_username,
+                           "{{url}}": settings.webapp_url, "{{trial_days}}": str(settings.trial_days)}.items():
+            page = page.replace(key, html.escape(value))
+        return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
     @app.get("/app")
     @app.get("/panel")

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SoruPilot — Trendyol soruları için yapay zekâ asistanı</title>
+<meta name="description" content="Trendyol mağazana gelen müşteri sorularını yapay zekâ ürün bilgilerinle cevaplar, sen Telegram'dan tek tuşla onaylarsın.">
+<meta property="og:title" content="SoruPilot — Trendyol sorularına dakikalar içinde cevap">
+<meta property="og:description" content="Yapay zekâ cevabı yazar, sen Telegram'dan tek tuşla onaylarsın. 7 gün ücretsiz.">
+<meta name="theme-color" content="#0b5d63">
 <meta name="claude:search" content="SoruPilot satış sitesi: Trendyol satıcılarının müşteri sorularına yapay zekâ ile ürün bilgisine dayalı cevap taslağı yazan, Telegram onayıyla yayınlayan hizmet. Canlı soru simülasyonu, deneme motoru, zaman tasarrufu hesaplayıcı, karar akışı, fiyat ve SSS içerir. Beyaz zemin, koyu petrol yeşili, serif başlıklı kurumsal SaaS landing page.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -270,6 +274,7 @@ input[type=range]{width:100%;accent-color:var(--teal);height:28px}
 .plan ul{list-style:none;padding:0;margin:22px 0 26px;display:grid;gap:10px}
 .plan li{padding-left:28px;position:relative}.plan li::before{content:"";position:absolute;left:0;top:7px;width:14px;height:8px;border-left:2.5px solid #0b5d63;border-bottom:2.5px solid #0b5d63;transform:rotate(-45deg)}
 .plan .btn{background:#0b5d63}
+.plan .stars-line{margin:0 0 6px;color:#5a6168;font-size:15px}
 .agency{border:1.5px solid #3c8a8f;border-radius:18px;padding:30px;display:flex;flex-direction:column;gap:14px}
 .agency p{color:#cfe3e4}.agency .btn{background:transparent;box-shadow:inset 0 0 0 1.5px #fff;align-self:flex-start;margin-top:auto}
 @media(max-width:820px){.price{grid-template-columns:minmax(0,1fr)}}
@@ -280,8 +285,9 @@ input[type=range]{width:100%;accent-color:var(--teal);height:28px}
     <div class="plan">
       <h3>SoruPilot</h3>
       <div class="amt js-price">990 TL <small>/ ay</small></div>
-      <p style="color:#5a6168">İlk 7 gün ücretsiz. Kredi kartı istemez.</p>
-      <ul><li>Tüm soruların için yapay zekâ taslağı</li><li>Telegram'dan tek dokunuşla onay ve düzenleme</li><li>Onaylı ve otomatik mod</li><li>Ürün bilgisi ve mağaza kurallarıyla cevap</li><li>Satıcı paneli ve haftalık özet</li></ul>
+      <p class="stars-line js-stars" hidden>ya da Telegram'da <b><span class="js-stars-n"></span> ⭐</b> / ay, otomatik yenilenir</p>
+      <p style="color:#5a6168">İlk <span class="js-trial">7</span> gün ücretsiz. Kart gerekmez.</p>
+      <ul><li>Tüm soruların için yapay zekâ taslağı</li><li>Telegram'dan tek dokunuşla onay ve düzenleme</li><li>Onaylı ve otomatik mod</li><li>Ürün bilgisi ve mağaza kurallarıyla cevap</li><li>Satıcı paneli ve haftalık özet</li><li>Kategoriye göre hazır kural şablonları</li><li>İstediğin an iptal, taahhüt yok</li></ul>
       <a class="btn js-bot" href="https://t.me/SiyahKare">Ücretsiz denemeyi başlat</a>
     </div>
     <div class="agency"><h3>Birden fazla mağaza mı yönetiyorsun?</h3><p>Ajanslar ve çok mağazalı satıcılar için toplu fiyat ve tek panelden yönetim. Kaç mağaza olduğunu yaz, sana özel teklif hazırlayalım.</p><a class="btn" href="https://t.me/SiyahKare">Telegram'dan yaz</a></div>
@@ -312,7 +318,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <p class="mute" style="font-size:18px">Kurulum 5 dakika. Trendyol bilgilerini gir, kurallarını yaz, ilk taslak Telegram'ına gelsin.</p>
   <div class="cta"><a class="btn js-bot" href="https://t.me/SiyahKare">7 gün ücretsiz dene</a><a class="btn line" href="https://t.me/SiyahKare">Soru sor: @SiyahKare</a></div>
 </div></section>
-<footer><div class="wrap"><span>SoruPilot · SiyahKare</span><span>Telegram <a href="https://t.me/SiyahKare">@SiyahKare</a> · onurmutlu@gmail.com</span><span>SoruPilot, Trendyol'un resmî bir ürünü değildir.</span></div></footer>
+<footer><div class="wrap"><span>SoruPilot · <span class="js-operator">SiyahKare</span></span><span>Telegram <a href="https://t.me/SiyahKare" class="js-support">@SiyahKare</a> · <a href="mailto:onurmutlu@gmail.com" class="js-email">onurmutlu@gmail.com</a></span><span><a href="/gizlilik">Gizlilik ve KVKK</a> · <a href="/sartlar">Kullanım şartları</a></span><span>SoruPilot bağımsız bir yazılımdır; Trendyol ile bir ortaklığı yoktur. Trendyol, sahibinin tescilli markasıdır.</span></div></footer>
 
 <script>
 {
@@ -339,7 +345,10 @@ const FAQ = [
   ["Bilmediği bir şey sorulursa ne olur?", "Tahmin etmez. Kibar bir taslak yazar, neyi kontrol etmen gerektiğini not olarak ekler ve soruyu onayına gönderir."],
   ["Cevabı düzeltmek istersem?", "Telegram'da Düzenle'ye basıp kendi cevabını yazarsın ya da panelden düzenlersin. Düzenlediğin cevaplar sonraki taslakların üslubunu şekillendirir."],
   ["Telegram kullanmak zorunda mıyım?", "Onaylar Telegram'dan en hızlı şekilde gelir; aynı işlemleri web panelinden de yapabilirsin."],
-  ["Ödeme nasıl yapılıyor, taahhüt var mı?", "Deneme bitince aylık ödeme yaparsın; taahhüt yok, istediğin ay bırakırsın."]
+  ["Ödeme nasıl yapılıyor, taahhüt var mı?", "Deneme bitince panelden ya da botta /abonelik yazarak Telegram Yıldızları ile aylık abone olursun; her ay otomatik yenilenir, Telegram ayarlarından tek tuşla iptal edersin. İstersen havale/EFT ile de ödeyebilirsin. Taahhüt yok."],
+  ["Kurulum ne kadar sürer, teknik bilgi gerekir mi?", "Yaklaşık 5 dakika. Trendyol satıcı panelinden entegrasyon bilgilerini kopyalarsın, kategorini seçip hazır kural şablonunu kendi mağazana göre düzeltirsin, örnek bir soruyla denersin. Panel her adımı gösterir."],
+  ["Müşteri soruları nereye gidiyor?", "Sorular cevap taslağı yazılması için yapay zekâ sağlayıcısına (Anthropic) gönderilir ve eğitim için kullanılmaz. Ayrıntılar sayfanın altındaki Gizlilik ve KVKK sayfasında."],
+  ["Deneme bitince ne olur?", "Otomatik ücret alınmaz. Tarama durur, sana Telegram'dan haber verilir. Abone olursan kaldığın yerden devam eder."]
 ];
 
 /* ---------- decision engine (simulation) ---------- */
@@ -488,6 +497,14 @@ if (location.pathname === "/" && !location.hostname.endsWith("claude.ai")) {
   fetch("/api/public").then((r) => r.ok ? r.json() : null).then((p) => {
     if (!p) return;
     if (p.bot_username) document.querySelectorAll(".js-bot").forEach((a) => { a.href = `https://t.me/${p.bot_username}?start=site`; });
+    if (p.trial_days) document.querySelectorAll(".js-trial").forEach((n) => { n.textContent = p.trial_days; });
+    if (p.stars_price) document.querySelectorAll(".js-stars").forEach((n) => {
+      n.hidden = false; n.querySelector(".js-stars-n").textContent = p.stars_price; });
+    if (p.operator_name) document.querySelectorAll(".js-operator").forEach((n) => { n.textContent = p.operator_name; });
+    if (p.support_username) document.querySelectorAll(".js-support").forEach((a) => {
+      a.textContent = "@" + p.support_username; a.href = "https://t.me/" + p.support_username; });
+    if (p.contact_email) document.querySelectorAll(".js-email").forEach((a) => {
+      a.textContent = p.contact_email; a.href = "mailto:" + p.contact_email; });
   }).catch(() => {});
 }
 }

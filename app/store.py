@@ -46,6 +46,16 @@ CREATE TABLE IF NOT EXISTS questions (
     updated_at      INTEGER NOT NULL,
     PRIMARY KEY (owner_id, id)
 );
+CREATE TABLE IF NOT EXISTS payments (
+    charge_id       TEXT PRIMARY KEY,             -- telegram_payment_charge_id (idempotency key)
+    owner_id        INTEGER NOT NULL,
+    amount          INTEGER NOT NULL,
+    currency        TEXT NOT NULL,
+    recurring       INTEGER NOT NULL DEFAULT 0,
+    paid_until      INTEGER NOT NULL DEFAULT 0,
+    refunded        INTEGER NOT NULL DEFAULT 0,
+    created_at      INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS edits (
     owner_id        INTEGER PRIMARY KEY,          -- the question this owner is rewriting right now
     question_id     INTEGER NOT NULL,
@@ -54,6 +64,11 @@ CREATE TABLE IF NOT EXISTS edits (
 """
 
 EDITABLE = ("store_name", "mode", "rules", "tone", "signature")
+
+# Columns added after the first release: (table, column, definition). Applied on start, idempotent.
+MIGRATIONS = [
+    ("stores", "tried", "INTEGER NOT NULL DEFAULT 0"),   # used the playground at least once (onboarding)
+]
 
 
 class Store:
@@ -65,6 +80,10 @@ class Store:
         self._lock = threading.Lock()
         with self._lock:
             self._db.executescript(SCHEMA)
+            for table, column, definition in MIGRATIONS:
+                have = {r["name"] for r in self._db.execute(f"PRAGMA table_info({table})")}
+                if column not in have:
+                    self._db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
     def _one(self, sql: str, args=()) -> dict | None:
         with self._lock:
@@ -156,6 +175,33 @@ class Store:
         rows = self._all("SELECT status, COUNT(*) AS n FROM questions WHERE owner_id = ? AND created_at >= ? "
                          "GROUP BY status", (owner_id, since))
         return {r["status"]: r["n"] for r in rows}
+
+    def prune(self, before: int) -> int:
+        """Delete handled questions older than `before` (privacy policy: at most 12 months)."""
+        return self._run("DELETE FROM questions WHERE created_at < ? AND status != 'pending'", (before,))
+
+    # payments
+    def add_payment(self, charge_id: str, owner_id: int, amount: int, currency: str, recurring: bool,
+                    paid_until: int) -> bool:
+        """Record a payment once; False if this charge was already recorded (Telegram may redeliver)."""
+        return self._run("INSERT OR IGNORE INTO payments (charge_id, owner_id, amount, currency, recurring, "
+                         "paid_until, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (charge_id, owner_id, amount, currency, int(recurring), paid_until, int(time.time()))) > 0
+
+    def payment(self, charge_id: str) -> dict | None:
+        return self._one("SELECT * FROM payments WHERE charge_id = ?", (charge_id,))
+
+    def payments(self, owner_id: int, limit: int = 12) -> list[dict]:
+        return self._all("SELECT * FROM payments WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
+                         (owner_id, limit))
+
+    def mark_refunded(self, charge_id: str) -> None:
+        self._run("UPDATE payments SET refunded = 1 WHERE charge_id = ?", (charge_id,))
+
+    def revenue(self, since: int) -> dict:
+        rows = self._all("SELECT currency, SUM(amount) AS total, COUNT(*) AS n FROM payments "
+                         "WHERE refunded = 0 AND created_at >= ? GROUP BY currency", (since,))
+        return {r["currency"]: (r["total"], r["n"]) for r in rows}
 
     # edits in progress
     def start_edit(self, owner_id: int, question_id: int) -> None:

@@ -27,6 +27,8 @@ class FakeAPI:
         if method == "sendMessage":
             self.next_id += 1
             return {"message_id": self.next_id}
+        if method == "createInvoiceLink":
+            return "https://t.me/$TESTINVOICE"
         return True
 
     def of(self, method):
@@ -99,9 +101,9 @@ def make_settings(**over):
 
 
 @pytest.fixture
-def env():
+def env(request):
     api, llm, ty = FakeAPI(), FakeLLM(), FakeTrendyol()
-    settings = make_settings()
+    settings = make_settings(**getattr(request, "param", {}))
     store = Store(":memory:")
     app = create_app(settings, store, api, llm, trendyol_factory=ty, background=False)
     with TestClient(app) as client:
