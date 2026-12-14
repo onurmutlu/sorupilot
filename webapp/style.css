@@ -3,7 +3,7 @@
   --card: var(--tg-theme-secondary-bg-color, #ffffff);
   --text: var(--tg-theme-text-color, #17171a);
   --muted: var(--tg-theme-hint-color, #6d6d75);
-  --accent: var(--tg-theme-button-color, #f27a1a);
+  --accent: var(--tg-theme-button-color, #0b5d63);
   --accent-text: var(--tg-theme-button-text-color, #ffffff);
   --line: rgba(127, 127, 127, 0.2);
   --ok: #1f9d55;
