@@ -203,6 +203,12 @@ class Store:
         return self._one("SELECT * FROM payments WHERE owner_id = ? AND recurring = 1 AND refunded = 0 "
                          "AND paid_until > ? ORDER BY paid_until DESC LIMIT 1", (owner_id, now))
 
+    def covered_until(self, owner_id: int) -> int:
+        """End date of the furthest-reaching payment that was not refunded (0 if none)."""
+        row = self._one("SELECT MAX(paid_until) AS until FROM payments WHERE owner_id = ? AND refunded = 0",
+                        (owner_id,))
+        return int(row["until"] or 0) if row else 0
+
     def mark_refunded(self, charge_id: str) -> None:
         self._run("UPDATE payments SET refunded = 1 WHERE charge_id = ?", (charge_id,))
 

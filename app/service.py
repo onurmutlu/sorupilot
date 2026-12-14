@@ -579,9 +579,19 @@ class SoruPilot:
                 return
             self.store.mark_refunded(charge_id)
             store = self.store.store(target)
-            self.store.update_store(target, paid_until=min(store["paid_until"], now))
+            # keep what the remaining, unrefunded payments still cover (e.g. refunding a duplicate subscription)
+            self.store.update_store(target, paid_until=min(store["paid_until"],
+                                                           max(now, self.store.covered_until(target))))
+            if paid["recurring"]:
+                try:  # a refund alone may leave the subscription renewing next month
+                    await self.api("editUserStarSubscription", user_id=target,
+                                   telegram_payment_charge_id=charge_id, is_canceled=True)
+                except TelegramError as exc:
+                    log.warning("Abonelik iptal edilemedi (%s): %s", charge_id, exc.description)
+            still_paid = self.store.store(target)["paid_until"] > now
             await self._reply(admin_id, f"İade edildi: {target} · {paid['amount']} {paid['currency']}")
-            await self._notify(target, "↩️ Ödemen iade edildi. Abonelik sona erdi.")
+            await self._notify(target, "↩️ Ödemen iade edildi." + (" Önceki aboneliğin devam ediyor."
+                                                                  if still_paid else " Abonelik sona erdi."))
             return
         if command == "/liste":
             lines = []

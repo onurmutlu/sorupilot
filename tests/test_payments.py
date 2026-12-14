@@ -253,3 +253,19 @@ def test_old_pending_questions_are_pruned_too(env):
     env.client.portal.call(env.service.poll_all)
     assert env.store.question(OWNER, 1) is None
     assert env.store.question(OWNER, 2) is not None  # recent ones stay
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_refunding_duplicate_keeps_original_subscription(env):
+    connect(env)
+    now = int(time.time())
+    env.store.update_store(OWNER, trial_until=now - 10)
+    hook(env, paid("ch_1", until=now + 30 * 86400))
+    hook(env, paid("ch_9", until=now + 31 * 86400))  # duplicate that slipped through
+    hook(env, start_update(ADMIN, f"/iade {OWNER} ch_9"))
+    assert env.api.of("refundStarPayment")[-1]["telegram_payment_charge_id"] == "ch_9"
+    assert env.api.of("editUserStarSubscription")[-1] == {"user_id": OWNER, "telegram_payment_charge_id": "ch_9",
+                                                          "is_canceled": True}
+    assert env.store.store(OWNER)["paid_until"] == now + 30 * 86400
+    assert any(s["owner_id"] == OWNER for s in env.store.pollable(int(time.time())))
+    assert "devam ediyor" in [m["text"] for m in env.api.of("sendMessage") if m["chat_id"] == OWNER][-1]
