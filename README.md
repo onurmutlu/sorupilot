@@ -2,6 +2,8 @@
 
 Trendyol müşteri sorularına yapay zekâ ile cevap taslağı yazar, satıcı Telegram'dan tek tuşla onaylar.
 
+> Bir [SiyahKare](https://siyahkare.com) ürünü · Durum: geliştiriliyor · [Ürün sayfası](https://siyahkare.com/#/products/sorupilot)
+
 **Akış:** Trendyol'da yeni soru → SoruPilot 2 dakikada bir tarar → ürün bilgisi + mağaza kurallarıyla Claude taslak
 yazar → Telegram'a `✅ Gönder / ✏️ Düzenle / ⏭ Atla` butonlarıyla gelir → onaylanınca Trendyol'da yayınlanır.
 Otomatik modda emin olduğu basit soruları kendisi gönderir; şikâyet/iade/sağlık gibi konular her zaman onaya düşer.
