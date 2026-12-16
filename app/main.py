@@ -206,7 +206,10 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
         rows = store.recent_questions(owner(x_telegram_init_data, authorization))
         keys = ("id", "text", "product_name", "web_url", "draft", "confident", "note", "status", "final_answer",
                 "error", "created_at")
-        return [{k: r[k] for k in keys} for r in rows]
+        return [{**{k: r[k] for k in keys},
+                 "publication_confirmed": r["status"] in {"answered", "auto_answered"}
+                 and bool(r["trendyol_answer_id"]),
+                 "revision_required": r["status"] == "pending" and bool(r["trendyol_answer_id"])} for r in rows]
 
     @app.post("/api/questions/{question_id}/send")
     async def send(question_id: int, body: Answer, x_telegram_init_data: str | None = Header(None),

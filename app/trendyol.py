@@ -81,12 +81,21 @@ class TrendyolClient:
                     "endDate": end, "orderByField": "CreatedDate", "orderByDirection": "DESC"})
         return [normalize_question(q) for q in (data or {}).get("content", []) or []]
 
-    async def answer(self, question_id: int | str, text: str) -> None:
+    async def answer(self, question_id: int | str, text: str) -> str:
         text = text.strip()
         if not MIN_ANSWER <= len(text) <= MAX_ANSWER:
             raise TrendyolError(400, f"Cevap {MIN_ANSWER}-{MAX_ANSWER} karakter olmalı")
-        await self._request("POST", f"/integration/qna/sellers/{self.seller_id}/questions/{int(question_id)}/answers",
-                            json={"text": text})
+        data = await self._request(
+            "POST", f"/integration/qna/sellers/{self.seller_id}/questions/{int(question_id)}/answers",
+            json={"text": text})
+        return answer_id(data, "answerId")
+
+    async def question_status(self, question_id: int) -> tuple[str, str, str]:
+        data = await self._request("GET", f"/integration/qna/sellers/{self.seller_id}/questions/{question_id}")
+        if not isinstance(data, dict) or str(data.get("id")) != str(question_id):
+            raise TrendyolError(None, "Trendyol soru durumu doğrulanamadı.")
+        return (str(data.get("status") or ""), answer_id(data.get("answer")),
+                answer_id(data.get("rejectedAnswer")))
 
     async def product(self, product_main_id: str) -> dict | None:
         """Approved product by productMainId, flattened to what the assistant needs."""
@@ -104,6 +113,11 @@ class TrendyolClient:
     async def close(self) -> None:
         if self._own_client:
             await self._client.aclose()
+
+
+def answer_id(data: object, key: str = "id") -> str:
+    value = str(data.get(key, "")) if isinstance(data, dict) else ""
+    return value if value.isascii() and value.isdecimal() and len(value) <= 30 else ""
 
 
 def _error_text(response: httpx.Response) -> str:

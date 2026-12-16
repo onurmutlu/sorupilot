@@ -16,6 +16,7 @@ from .telegram import TelegramError
 from .trendyol import MAX_ANSWER, MIN_ANSWER, TrendyolClient, TrendyolError
 
 log = logging.getLogger("sorupilot")
+PUBLICATION_CHECKS_PER_CYCLE = 5
 NEW_PER_CYCLE = 10          # drafts per store per poll, so one busy store cannot starve the others
 PRODUCT_TTL = 3600
 MONTH = 30 * 24 * 60 * 60   # the only subscription period Telegram allows
@@ -116,7 +117,8 @@ class SoruPilot:
                           "paid_until": p["paid_until"], "refunded": bool(p["refunded"]),
                           "created_at": p["created_at"]} for p in self.store.payments(owner_id, 6)],
             "week": {"answered": week.get("answered", 0) + week.get("auto_answered", 0),
-                     "auto": week.get("auto_answered", 0), "pending": week.get("pending", 0),
+                      "auto": week.get("auto_answered", 0), "pending": week.get("pending", 0),
+                     "submitted": week.get("submitted", 0) + week.get("submitted_auto", 0),
                      "skipped": week.get("skipped", 0)},
         }
 
@@ -257,9 +259,66 @@ class SoruPilot:
                 self.store.update_store(owner_id, last_error="")
             known = self.store.known_ids(owner_id, [q["id"] for q in waiting])
             fresh = [q for q in waiting if q["id"] not in known and q["text"]][:NEW_PER_CYCLE]
+            if not await self._reconcile_publications(store, client):
+                return 0
             for question in fresh:
                 await self._handle(store, client, question)
             return len(fresh)
+
+    async def _reconcile_publications(self, store: dict, client: TrendyolClient) -> bool:
+        owner_id, seller_id = store["owner_id"], store["seller_id"]
+        for q in self.store.submitted_questions(owner_id, seller_id, PUBLICATION_CHECKS_PER_CYCLE):
+            fields = {"publication_checked_at": time.time_ns()}
+            try:
+                remote, active_id, rejected_id = await client.question_status(q["id"])
+            except TrendyolError as exc:
+                self.store.reconcile_submission(q, **fields)
+                if exc.auth_failed:
+                    await self._poll_failed(store, exc)
+                    return False
+                if exc.status == 429:
+                    return False
+                continue
+
+            sent_id = q["trendyol_answer_id"]
+            notice = ""
+            if remote == "ANSWERED":
+                if sent_id and active_id == sent_id:
+                    fields["status"] = "auto_answered" if q["status"] == "submitted_auto" else "answered"
+                    notice = "✅ Trendyol’da yayınlandı"
+                elif not sent_id or active_id:
+                    fields.update(status="unverified",
+                                  error="Trendyol’da cevap var, ancak gönderdiğimiz yanıt doğrulanamadı.")
+                    notice = "⚠️ Yayın teyidi yok. Trendyol panelini kontrol et."
+            elif remote == "WAITING_FOR_ANSWER" and sent_id and rejected_id == sent_id:
+                fields.update(status="pending", draft=q["final_answer"], final_answer="",
+                              note="Trendyol yanıtı reddetti. Düzenleyip yeniden gönderebilirsin.", error="")
+            elif remote in {"REJECTED", "UNANSWERED"}:
+                fields.update(status="unverified",
+                              error="Trendyol’da soru kapalı. Yanıt yeniden gönderilmedi.")
+                notice = "⚠️ Trendyol’da soru kapalı. Yanıt yeniden gönderilmedi."
+
+            if self.store.reconcile_submission(q, **fields):
+                if notice:
+                    await self._refresh(owner_id, q["id"], notice)
+                elif fields.get("status") == "pending":
+                    await self._ask_approval(owner_id, q["id"])
+        return True
+
+    async def _record_submission(self, store: dict, question_id: int, answer: str, answer_id: str,
+                                 automatic: bool = False) -> None:
+        owner_id = store["owner_id"]
+        self.store.update_question(owner_id, question_id, status="submitted_auto" if automatic else "submitted",
+                                   final_answer=answer, trendyol_answer_id=answer_id or "",
+                                   submission_seller_id=store["seller_id"], publication_checked_at=0,
+                                   note="", error="")
+        notice = "📨 Trendyol’a gönderildi · Yayın onayı bekleniyor"
+        if automatic:
+            message = await self._notify(owner_id, render(self.store.question(owner_id, question_id), notice))
+            if isinstance(message, dict):
+                self.store.update_question(owner_id, question_id, tg_message_id=message.get("message_id", 0))
+        else:
+            await self._refresh(owner_id, question_id, notice)
 
     async def _poll_failed(self, store: dict, exc: TrendyolError) -> None:
         message = str(exc)
@@ -279,15 +338,12 @@ class SoruPilot:
         if store["mode"] == "auto" and draft.confident and draft.answer:
             self.store.add_question(owner_id, question, draft.answer, True, draft.note, "sending")
             try:
-                await client.answer(question["id"], draft.answer)
+                answer_id = await client.answer(question["id"], draft.answer)
             except TrendyolError as exc:
                 self.store.update_question(owner_id, question["id"], status="pending",
                                            note=f"Otomatik gönderilemedi: {exc}"[:300])
             else:
-                self.store.update_question(owner_id, question["id"], status="auto_answered",
-                                           final_answer=draft.answer)
-                await self._notify(owner_id, render(self.store.question(owner_id, question["id"]),
-                                                    "🤖 Otomatik cevaplandı"))
+                await self._record_submission(store, question["id"], draft.answer, answer_id, automatic=True)
                 return
         else:
             self.store.add_question(owner_id, question, draft.answer, draft.confident, draft.note, "pending")
@@ -297,28 +353,38 @@ class SoruPilot:
         q = self.store.question(owner_id, question_id)
         buttons = [{"text": "✏️ Düzenle", "callback_data": f"ed:{question_id}"},
                    {"text": "⏭ Atla", "callback_data": f"sk:{question_id}"}]
-        if q["draft"] and len(q["draft"]) >= MIN_ANSWER:
+        if q["draft"] and not q["trendyol_answer_id"] and len(q["draft"]) >= MIN_ANSWER:
             buttons.insert(0, {"text": "✅ Gönder", "callback_data": f"ok:{question_id}"})
-        message = await self._notify(owner_id, render(q), keyboard=[buttons])
+        rejected = bool(q["trendyol_answer_id"])
+        notice = "⚠️ Trendyol reddetti · Düzenle ve yeniden gönder" if rejected else ""
+        if rejected and await self._refresh(owner_id, question_id, notice, keyboard=[buttons]):
+            return
+        message = await self._notify(owner_id, render(q, notice), keyboard=[buttons])
         if message and isinstance(message, dict):
             self.store.update_question(owner_id, question_id, tg_message_id=message.get("message_id", 0))
 
     # ---------- answering ----------
     async def send_answer(self, owner_id: int, question_id: int, text: str | None = None) -> dict:
-        """Publish the draft (or the seller's own text) on Trendyol. Used by Telegram buttons and the panel."""
+        """Submit a reply from Telegram or the panel; a later poll confirms publication."""
         q = self.store.question(owner_id, question_id)
         if not q:
             raise ServiceError("Soru bulunamadı", 404)
         answer = (text if text is not None else q["draft"]).strip()
         if not MIN_ANSWER <= len(answer) <= MAX_ANSWER:
             raise ServiceError(f"Cevap {MIN_ANSWER}-{MAX_ANSWER} karakter olmalı (şu an {len(answer)}).")
+        if q["status"] == "pending" and q["trendyol_answer_id"] and answer == q["draft"]:
+            raise ServiceError("Trendyol bu yanıtı reddetti. Yeniden göndermeden önce düzenle.")
         problems = assistant.policy_problems(answer)
         if problems:
             raise ServiceError("Trendyol bunu reddeder: cevapta " + ", ".join(problems) + " var. Çıkarıp tekrar yaz.")
+        store = self.store.store(owner_id)
+        if q["submission_seller_id"] and q["submission_seller_id"] != store["seller_id"]:
+            raise ServiceError("Bu soru önceki Trendyol mağazasına ait.", 409)
+        client = self.client_for(store)
         if not self.store.claim(owner_id, question_id, "sending"):
             raise ServiceError("Bu soru zaten işlenmiş.", 409)
         try:
-            await self.client_for(self.store.store(owner_id)).answer(question_id, answer)
+            answer_id = await client.answer(question_id, answer)
         except TrendyolError as exc:
             if exc.status in (400, 404, 409, 422):
                 # usually: no longer waiting (answered in the seller panel or expired)
@@ -326,8 +392,7 @@ class SoruPilot:
             else:
                 self.store.update_question(owner_id, question_id, status="pending")
             raise ServiceError(str(exc), 502) from None
-        self.store.update_question(owner_id, question_id, status="answered", final_answer=answer)
-        await self._refresh(owner_id, question_id, "✅ Gönderildi")
+        await self._record_submission(store, question_id, answer, answer_id)
         return self.store.question(owner_id, question_id)
 
     async def skip(self, owner_id: int, question_id: int) -> dict:
@@ -336,15 +401,18 @@ class SoruPilot:
         await self._refresh(owner_id, question_id, "⏭ Atlandı (Trendyol panelinden cevaplayabilirsin)")
         return self.store.question(owner_id, question_id)
 
-    async def _refresh(self, owner_id: int, question_id: int, status_line: str) -> None:
+    async def _refresh(self, owner_id: int, question_id: int, status_line: str,
+                       keyboard: list | None = None) -> bool:
         q = self.store.question(owner_id, question_id)
         if not q or not q["tg_message_id"]:
-            return
+            return False
         try:
             await self.api("editMessageText", chat_id=owner_id, message_id=q["tg_message_id"],
-                           text=render(q, status_line), parse_mode="HTML", disable_web_page_preview=True)
+                           text=render(q, status_line), parse_mode="HTML", disable_web_page_preview=True,
+                           reply_markup={"inline_keyboard": keyboard or []})
         except TelegramError:
-            pass
+            return False
+        return True
 
     # ---------- Telegram ----------
     async def _notify(self, owner_id: int, text: str, keyboard: list | None = None, panel_button: bool = False):
@@ -398,7 +466,7 @@ class SoruPilot:
             question_id = int(raw_id)
             if action == "ok":
                 await self.send_answer(owner_id, question_id)
-                notice = "Gönderildi ✅"
+                notice = "Gönderildi · Trendyol yayın onayı bekleniyor"
             elif action == "sk":
                 await self.skip(owner_id, question_id)
                 notice = "Atlandı"
@@ -449,8 +517,8 @@ class SoruPilot:
             await self._reply(owner_id, (
                 f"Merhaba! Ben <b>{self.settings.product_name}</b>.\n\n"
                 "Trendyol mağazana gelen müşteri sorularını birkaç dakikada fark ediyorum, ürün bilgilerine "
-                "bakarak cevap taslağı yazıp buraya gönderiyorum. Sen tek tuşla onaylıyorsun, cevap Trendyol'da "
-                "yayınlanıyor.\n\n"
+                "bakarak cevap taslağı yazıp buraya gönderiyorum. Tek tuşla onaylayabilirsin; Trendyol’da "
+                "yayınlanınca durumunu burada görürsün.\n\n"
                 "<b>Kurulum 5 dakika:</b>\n"
                 "1. Paneli aç → Trendyol entegrasyon bilgilerini gir\n"
                 "2. Kargo, iade, beden kurallarını yaz (hazır şablon var)\n"
@@ -483,7 +551,8 @@ class SoruPilot:
                 f"Tarama: {'açık' if v['active'] else 'kapalı'} · Mod: "
                 f"{'otomatik' if v['mode'] == 'auto' else 'onaylı'}\n"
                 f"Son 7 gün: {v['week']['answered']} cevap ({v['week']['auto']} otomatik), "
-                f"{v['week']['pending']} bekleyen\nKalan gün: {v['days_left']}"
+                f"{v['week']['pending']} onay, {v['week']['submitted']} yayın teyidi bekliyor\n"
+                f"Kalan gün: {v['days_left']}"
                 + (f"\n⚠️ {html.escape(v['last_error'])}" if v["last_error"] else "")))
             return
         if command:
@@ -500,7 +569,7 @@ class SoruPilot:
                 self.store.start_edit(owner_id, question_id)
                 await self._reply(owner_id, f"⚠️ {html.escape(str(exc))}\nTekrar yaz ya da /iptal")
                 return
-            await self._reply(owner_id, "✅ Cevabın Trendyol'a gönderildi.")
+            await self._reply(owner_id, "📨 Trendyol’a gönderildi. Yayın onayı bekleniyor.")
             return
         await self._reply(owner_id, "Yeni sorular geldikçe buraya gönderiyorum. Ayarlar için /panel")
 

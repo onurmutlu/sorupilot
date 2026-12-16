@@ -36,8 +36,10 @@
     ["live", "Taramayı başlat", "Yeni sorular Telegram'a düşmeye başlar.", "setup"],
   ];
 
-  const STATUS = { pending: "Onay bekliyor", sending: "Gönderiliyor", answered: "Cevaplandı",
-    auto_answered: "Otomatik cevaplandı", skipped: "Atlandı", failed: "Gönderilemedi" };
+  const STATUS = { pending: "Onay bekliyor", sending: "Gönderiliyor", answered: "Yayınlandı",
+    auto_answered: "Yayınlandı (otomatik)", submitted: "Gönderildi · teyit bekleniyor",
+    submitted_auto: "Otomatik gönderildi · teyit bekleniyor", unverified: "Yayın doğrulanamadı",
+    skipped: "Atlandı", failed: "Gönderilemedi" };
 
   function authHeaders() {
     if (inTelegram) return { "X-Telegram-Init-Data": tg.initData };
@@ -202,8 +204,8 @@
 
     const status = $("status");
     status.innerHTML = "";
-    for (const [num, label] of [[state.week.answered, "cevap (7 gün)"], [state.week.auto, "otomatik"],
-      [state.week.pending, "bekleyen"]]) {
+    for (const [num, label] of [[state.week.answered, "yayınlandı (7 gün)"], [state.week.auto, "otomatik"],
+      [state.week.pending, "onay bekliyor"], [state.week.submitted, "yayın teyidi bekliyor"]]) {
       const cell = el("div");
       cell.append(el("div", "num", String(num)), el("div", "label", label));
       status.append(cell);
@@ -245,19 +247,21 @@
     for (const q of rows) {
       const card = el("div", "q");
       const meta = el("div", "meta");
-      meta.append(el("span", "", q.product_name || "Ürün"), el("span", `pill ${q.status}`, STATUS[q.status] || q.status));
+      const legacy = ["answered", "auto_answered"].includes(q.status) && !q.publication_confirmed;
+      const label = legacy ? "Eski kayıt · teyit yok" : (STATUS[q.status] || q.status);
+      meta.append(el("span", "", q.product_name || "Ürün"), el("span", `pill ${q.status}`, label));
       card.append(meta, el("div", "text", q.text));
       const answer = q.final_answer || q.draft;
       if (answer) card.append(el("div", "draft", answer));
       if (q.status === "pending" && q.note) card.append(el("div", "note", `⚠️ ${q.note}`));
-      if (q.status === "failed" && q.error) card.append(el("div", "note", q.error));
+      if (q.error) card.append(el("div", "note", q.error));
       if (q.status === "pending") {
         const actions = el("div", "actions");
         const send = el("button", "primary", "Gönder");
-        send.disabled = !q.draft;
+        send.disabled = !q.draft || q.revision_required;
         send.onclick = () => busy(send, async () => {
           await api(`/api/questions/${q.id}/send`, { method: "POST", body: "{}" });
-          toast("Cevap Trendyol'a gönderildi."); loadQuestions();
+          toast("Gönderildi. Trendyol yayın onayı bekleniyor."); loadQuestions();
         });
         const edit = el("button", "", "Düzenle");
         edit.onclick = () => {
@@ -265,7 +269,7 @@
           const save = el("button", "primary", "Düzenleyip gönder");
           save.onclick = () => busy(save, async () => {
             await api(`/api/questions/${q.id}/send`, { method: "POST", body: JSON.stringify({ text: area.value }) });
-            toast("Cevap Trendyol'a gönderildi."); loadQuestions();
+            toast("Gönderildi. Trendyol yayın onayı bekleniyor."); loadQuestions();
           });
           actions.replaceWith(area, save);
           area.focus();
