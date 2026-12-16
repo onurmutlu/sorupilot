@@ -42,6 +42,7 @@ class SoruPilot:
         self._playground: dict[tuple[int, str], int] = {}
         self._locks: dict[int, asyncio.Lock] = {}
         self._pruned = 0
+        self._llm_alerted = 0.0
 
     # ---------- Trendyol access ----------
     def _default_client(self, seller_id: str, api_key: str, api_secret: str) -> TrendyolClient:
@@ -142,6 +143,10 @@ class SoruPilot:
             raw = await self.llm(system, [{"role": "user", "content": assistant.question_message(question, product)}])
         except Exception as exc:  # the model being down must never lose a question
             log.warning("AI taslak üretemedi: %s", exc)
+            if time.time() - self._llm_alerted > 3600:
+                self._llm_alerted = time.time()
+                await self._tell_admins(f"⚠️ Yapay zekâ cevap üretemiyor: {str(exc)[:200]}\n"
+                                        "API anahtarını ve bakiyeni kontrol et.")
             return Draft("", False, "Yapay zekâ şu an cevap üretemedi, elle yazman gerekiyor.")
         return assistant.parse(raw)
 
@@ -458,6 +463,8 @@ class SoruPilot:
                 "4. Taramayı başlat — yeni sorular buraya gelir\n\n"
                 f"İlk {self.settings.trial_days} gün ücretsiz, kart gerekmez."),
                 reply_markup=self._panel_markup())
+            for question_id in self.store.undelivered(owner_id):
+                await self._ask_approval(owner_id, question_id)
             return
         if command in ("/uzat", "/liste", "/iade", "/gelir") and owner_id in self.settings.admin_ids:
             await self._admin(owner_id, command, text.split()[1:])

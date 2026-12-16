@@ -166,6 +166,11 @@ class Store:
         return self._all("SELECT * FROM questions WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
                          (owner_id, limit))
 
+    def undelivered(self, owner_id: int, limit: int = 10) -> list[int]:
+        rows = self._all("SELECT id FROM questions WHERE owner_id = ? AND status = 'pending' AND tg_message_id = 0 "
+                         "ORDER BY created_at LIMIT ?", (owner_id, limit))
+        return [r["id"] for r in rows]
+
     def style_examples(self, owner_id: int, limit: int = 4) -> list[dict]:
         return self._all("SELECT text, final_answer FROM questions WHERE owner_id = ? "
                          "AND status IN ('answered', 'auto_answered') AND final_answer != '' "

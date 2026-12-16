@@ -36,7 +36,8 @@ Trendyol sorular için webhook sunmuyor, bu yüzden periyodik tarama yapılıyor
    ```bash
    python -m app.cli setup     # webhook + ödeme güncellemeleri + Panel butonu + komutlar
    ```
-5. Bota `/start` yaz → Paneli aç → Trendyol bilgilerini gir → kuralları yaz.
+5. Kontrol: `python -m app.cli check` (veritabanı, Telegram, webhook ve yapay zekâyı gerçek isteklerle dener; hepsi `OK` olmalı).
+6. Bota `/start` yaz → Paneli aç → Trendyol bilgilerini gir → kuralları yaz.
 
 ### Kendi bilgisayarında denemek
 

@@ -214,3 +214,24 @@ def test_unauthenticated_api_is_rejected(env):
 def test_pages_served(env):
     assert "SoruPilot" in env.client.get("/").text
     assert "app.js" in env.client.get("/app").text
+
+
+def test_empty_model_reply_is_an_error_and_cap_leaves_room_for_thinking():
+    import asyncio
+
+    import httpx
+    import pytest
+
+    from app.llm import AnthropicLLM, LLMError
+
+    seen = {}
+
+    def handler(request):
+        seen.update(__import__("json").loads(request.content))
+        return httpx.Response(200, json={"content": [{"type": "thinking", "thinking": ""}],
+                                         "stop_reason": "max_tokens"})
+
+    llm = AnthropicLLM("k", "m", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    with pytest.raises(LLMError):
+        asyncio.run(llm("s", [{"role": "user", "content": "q"}]))
+    assert seen["max_tokens"] >= 4000
