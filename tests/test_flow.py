@@ -78,15 +78,20 @@ def test_new_question_goes_to_telegram_for_approval(env):
     assert check(env)["new_questions"] == 0
 
 
-def test_approve_button_publishes_answer(env):
+def test_approve_button_submits_then_confirms_publication(env):
     connect(env)
     env.ty.add(1001)
     env.llm.say("Merhaba, ürünümüz standart kalıptır, 42 alabilirsiniz.")
     check(env)
     hook(env, callback("ok:1001"))
     assert env.ty.answers == [(1001, "Merhaba, ürünümüz standart kalıptır, 42 alabilirsiniz.")]
+    assert env.store.question(OWNER, 1001)["status"] == "submitted"
+    assert "Yayın onayı bekleniyor" in env.api.of("editMessageText")[-1]["text"]
+    assert check(env)["week"]["answered"] == 0
+    env.ty.publications[1001] = ("ANSWERED", "10001", "")
+    assert check(env)["week"]["answered"] == 1
     assert env.store.question(OWNER, 1001)["status"] == "answered"
-    assert env.api.of("editMessageText")
+    assert "yayınlandı" in env.api.of("editMessageText")[-1]["text"]
     # pressing again does not post twice
     hook(env, callback("ok:1001"))
     assert len(env.ty.answers) == 1
@@ -129,8 +134,11 @@ def test_auto_mode_sends_confident_and_holds_unsure(env):
     env.llm.say("Yaşadığınız sorun için üzgünüz, hemen ilgileneceğiz.", confident=False, note="İade talebi")
     check(env)
     assert env.ty.answers == [(1, "Merhaba, siparişleriniz 1-2 iş günü içinde kargoya verilir.")]
-    assert env.store.question(OWNER, 1)["status"] == "auto_answered"
+    assert env.store.question(OWNER, 1)["status"] == "submitted_auto"
     assert env.store.question(OWNER, 2)["status"] == "pending"
+    env.ty.publications[1] = ("ANSWERED", "10001", "")
+    assert check(env)["week"]["auto"] == 1
+    assert env.store.question(OWNER, 1)["status"] == "auto_answered"
 
 
 def test_policy_filter_blocks_phone_and_links(env):
@@ -183,7 +191,7 @@ def test_panel_send_with_edited_text(env):
     env.ty.add(1)
     check(env)
     r = env.client.post("/api/questions/1/send", headers=H, json={"text": "Merhaba, evet stokta mevcuttur."})
-    assert r.status_code == 200 and r.json()["status"] == "answered"
+    assert r.status_code == 200 and r.json()["status"] == "submitted"
     rows = env.client.get("/api/questions", headers=H).json()
     assert rows[0]["final_answer"] == "Merhaba, evet stokta mevcuttur."
 
@@ -214,3 +222,76 @@ def test_unauthenticated_api_is_rejected(env):
 def test_pages_served(env):
     assert "SoruPilot" in env.client.get("/").text
     assert "app.js" in env.client.get("/app").text
+
+
+def test_rejected_answer_needs_edit_and_is_never_resubmitted_automatically(env):
+    connect(env)
+    env.client.put("/api/settings", headers=H, json={"mode": "auto"})
+    env.ty.add(1)
+    check(env)
+    assert env.store.question(OWNER, 1)["status"] == "submitted_auto"
+    # A previous rejection or a plain waiting status is not proof that this reply failed.
+    env.ty.publications[1] = ("WAITING_FOR_ANSWER", "", "9999")
+    check(env)
+    assert env.store.question(OWNER, 1)["status"] == "submitted_auto"
+    env.ty.publications[1] = ("WAITING_FOR_ANSWER", "", "10001")
+    check(env)
+    q = env.client.get("/api/questions", headers=H).json()[0]
+    assert q["status"] == "pending" and q["revision_required"] and "reddetti" in q["note"]
+    update = env.api.of("editMessageText")[-1]
+    assert [b["callback_data"] for b in update["reply_markup"]["inline_keyboard"][0]] == ["ed:1", "sk:1"]
+    hook(env, callback("ok:1"))  # stale approval must not repeat the rejected text
+    check(env)
+    assert len(env.ty.answers) == 1
+    hook(env, callback("ed:1"))
+    hook(env, start_update(text="Merhaba, ölçü tablosundaki değerlere göre seçim yapabilirsiniz."))
+    assert len(env.ty.answers) == 2
+    assert env.store.question(OWNER, 1)["status"] == "submitted"
+    env.ty.publications[1] = ("ANSWERED", "10002", "10001")
+    assert check(env)["week"]["answered"] == 1
+
+
+def test_other_answer_is_not_attributed_to_sorupilot(env):
+    connect(env)
+    env.ty.add(1)
+    check(env)
+    hook(env, callback("ok:1"))
+    env.ty.publications[1] = ("ANSWERED", "90000", "")
+    assert check(env)["week"]["answered"] == 0
+    row = env.client.get("/api/questions", headers=H).json()[0]
+    assert row["status"] == "unverified" and not row["publication_confirmed"]
+    assert len(env.ty.answers) == 1
+
+
+def test_followup_failure_keeps_submission_pending(env):
+    connect(env)
+    env.ty.add(1)
+    check(env)
+    hook(env, callback("ok:1"))
+    env.ty.publication_failure = TrendyolError(503, "temporary")
+    assert check(env)["week"]["submitted"] == 1
+    env.ty.publication_failure = None
+    env.ty.publications[1] = ("ANSWERED", "10001", "")
+    assert check(env)["week"]["answered"] == 1
+    assert len(env.ty.answers) == 1
+
+
+def test_old_answers_without_publication_evidence_stay_in_history(env):
+    connect(env)
+    env.ty.add(1)
+    check(env)
+    env.store.update_question(OWNER, 1, status="answered", final_answer="Eski kayıt.")
+    assert check(env)["week"]["answered"] == 0
+    row = env.client.get("/api/questions", headers=H).json()[0]
+    assert row["status"] == "answered" and not row["publication_confirmed"]
+
+
+def test_publication_checks_do_not_cross_seller_reconnect(env):
+    connect(env)
+    env.ty.add(1)
+    check(env)
+    hook(env, callback("ok:1"))
+    env.store.update_store(OWNER, seller_id="888")
+    env.ty.publications[1] = ("ANSWERED", "10001", "")
+    assert check(env)["week"]["submitted"] == 1
+    assert env.ty.status_checks == []

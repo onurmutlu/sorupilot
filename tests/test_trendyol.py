@@ -81,3 +81,16 @@ def test_parse_and_policy():
     assert assistant.policy_problems("instagram hesabımızdan yazın") == ["Trendyol dışı kanal"]
     assert assistant.policy_problems("www.ornek.com adresine bakın")
     assert not assistant.policy_problems("Merhaba, 42 numara uygundur, 2 yıl garantilidir.")
+
+
+def test_answer_id_and_followup_status_use_documented_endpoints():
+    def handler(req):
+        if req.method == "POST":
+            assert req.url.path == "/integration/qna/sellers/1234/questions/55/answers"
+            return httpx.Response(200, json={"answerId": 500})
+        assert req.url.path == "/integration/qna/sellers/1234/questions/55"
+        return httpx.Response(200, json={"id": 55, "status": "ANSWERED", "answer": {"id": 500},
+                                         "rejectedAnswer": {"id": 499}})
+    c = client_with(handler)
+    assert run(c.answer(55, "Merhaba, evet stokta mevcuttur.")) == "500"
+    assert run(c.question_status(55)) == ("ANSWERED", "500", "499")
