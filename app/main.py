@@ -229,6 +229,10 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
             raise ServiceError(f"Ödeme bağlantısı oluşturulamadı: {exc.description}", 502) from None
         return {"invoice_link": link}
 
+    @app.post("/api/report")
+    async def free_report(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return await service.report(owner(x_telegram_init_data, authorization))
+
     @app.post("/api/try")
     async def try_draft(body: Try, x_telegram_init_data: str | None = Header(None),
                         authorization: str | None = Header(None)):
@@ -260,6 +264,11 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
                            "{{url}}": settings.webapp_url, "{{trial_days}}": str(settings.trial_days)}.items():
             page = page.replace(key, html.escape(value))
         return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/ucretsiz-rapor")
+    @app.get("/rapor")
+    async def report_page():
+        return FileResponse(WEBAPP_DIR / "rapor.html", headers={"Cache-Control": "no-cache"})
 
     @app.get("/app")
     @app.get("/panel")

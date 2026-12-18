@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ücretsiz Trendyol soru-cevap raporu — SoruPilot</title>
+<meta name="description" content="Trendyol mağazanın son 28 günlük müşteri sorularını ücretsiz analiz edelim: cevap süren, bekleyen sorular, en sık konular ve örnek cevap taslakları. Kart gerekmez.">
+<meta property="og:title" content="Ücretsiz Trendyol soru-cevap raporu">
+<meta property="og:description" content="Cevap süren, bekleyen sorular, en sık konular ve örnek taslaklar. 1 dakikada, ücretsiz.">
+<meta name="theme-color" content="#0b5d63">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--alt:light-dark(#f3f6f6,#131d20);--card:light-dark(#ffffff,#162327);--ink:light-dark(#14161a,#e8eeee);--mute:light-dark(#5a6168,#9aa7aa);--line:light-dark(#dfe5e6,#25363a);--teal:light-dark(#0b5d63,#4fb3b9);--deep:#0b5d63;--on:#ffffff;--hot:#e8622a;--ok:light-dark(#18794e,#4cc38a);--warn:light-dark(#a35200,#f0a04b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.08;margin:0;letter-spacing:-.01em}
+h2{font-size:clamp(30px,4vw,44px)}h3{font-size:22px}
+p{margin:0}.mute{color:var(--mute)}.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+section{padding:clamp(64px,9vw,112px) 0}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:10px;background:var(--teal);color:var(--on);font-weight:600;text-decoration:none;border:0;font:600 16px Inter,sans-serif;cursor:pointer}
+.btn.line{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+.note{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;font:700 18px Inter,sans-serif;color:var(--ink);text-decoration:none}
+.logo svg{flex:none}
+nav.links{display:flex;gap:26px;font-size:15px}nav.links a{color:var(--mute);text-decoration:none}nav.links a:hover{color:var(--ink)}
+header .btn{min-height:40px;padding:0 16px;font-size:15px}
+@media(max-width:860px){nav.links{display:none}}
+</style>
+<header><div class="wrap">
+  <a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#0b5d63"/><path d="M7 9.5a6 6 0 1 1 6 6v2.5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="13" cy="21" r="1.6" fill="#e8622a"/></svg>SoruPilot</a>
+  <nav class="links"><a href="#icerik">Raporda neler var</a><a href="#nasil">Nasıl alınır</a><a href="#guvenlik">Güvenlik</a><a href="#sss">SSS</a></nav>
+  <a class="btn" href="#basla">Raporumu al</a>
+</div></header>
+
+<style>
+.top{padding:clamp(40px,6vw,80px) 0;background:linear-gradient(180deg,var(--alt),var(--bg))}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center}
+.top h1{font-size:clamp(36px,5vw,56px);margin:14px 0 18px}
+.top .lead{font-size:19px;color:var(--mute);max-width:560px}
+.badge{display:inline-flex;gap:8px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--hot)}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.mini{display:flex;gap:26px;flex-wrap:wrap;margin-top:30px;padding-top:22px;border-top:1px solid var(--line)}
+.mini b{display:block;font:700 22px Inter,sans-serif}.mini span{font-size:14px;color:var(--mute)}
+.sample{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 40px 80px -40px rgba(11,93,99,.45);position:relative}
+.sample .stamp{position:absolute;top:-12px;right:16px;background:var(--hot);color:#fff;font:600 12px Inter,sans-serif;padding:4px 10px;border-radius:999px}
+.sample h3{font-size:19px;margin-bottom:14px}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sg div{background:var(--alt);border-radius:12px;padding:12px}.sg b{display:block;font:700 22px Inter,sans-serif}.sg span{font-size:12.5px;color:var(--mute)}
+.sb{display:grid;gap:7px;margin-top:16px}.sb div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center;font-size:13.5px}
+.sb i{display:block;height:9px;border-radius:6px;background:var(--teal)}
+@media(max-width:900px){.top .wrap{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px}
+.cards div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.cards h3{font-size:20px;margin:8px 0}.cards p{color:var(--mute);font-size:15px}.cards .ic{font-size:22px}
+@media(max-width:900px){.cards{grid-template-columns:minmax(0,1fr)}}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:36px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.how>div{padding:22px;border-right:1px solid var(--line);background:var(--card)}.how>div:last-child{border-right:0}
+.how .n{font-size:13px;font-weight:700;color:var(--teal)}.how h3{font-size:20px;margin:8px 0}.how p{color:var(--mute);font-size:15px}
+@media(max-width:800px){.how{grid-template-columns:minmax(0,1fr)}.how>div{border-right:0;border-bottom:1px solid var(--line)}}
+.guard{background:var(--deep);color:#fff}.guard h2{color:#fff}
+.guard ul{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 40px}
+.guard li{color:#d6e9ea;font-size:16.5px}.guard li b{display:block;color:#fff;margin-bottom:4px}
+@media(max-width:800px){.guard ul{grid-template-columns:minmax(0,1fr)}}
+.faq{max-width:820px;margin-top:30px}
+details{border-bottom:1px solid var(--line);padding:18px 0}
+summary{font-weight:600;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";color:var(--teal);font-size:22px;line-height:1}details[open] summary::after{content:"–"}
+details p{color:var(--mute);margin-top:10px}
+.start .wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,72px);align-items:start}
+@media(max-width:900px){.start .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<section class="top"><div class="wrap">
+  <div>
+    <span class="badge">Ücretsiz · kart gerekmez · 1 dakika</span>
+    <h1>Müşteri sorularına ne kadar hızlı cevap veriyorsun?</h1>
+    <p class="lead">Çoğu satıcı tahmin eder. Trendyol API bilgilerini bağla, son 28 günün sorularını senin için ölçelim: cevap süren, bekleyen sorular, en çok neyin sorulduğu ve SoruPilot'un o sorulara ne yazacağı.</p>
+    <div class="cta"><a class="btn" href="#basla">Ücretsiz raporumu al</a><a class="btn line" href="/">SoruPilot nedir?</a></div>
+    <div class="mini"><div><b>28 gün</b><span>geriye dönük analiz</span></div><div><b>Salt okuma</b><span>hiçbir cevap gönderilmez</span></div><div><b>Telegram</b><span>özet cebine gelir</span></div></div>
+  </div>
+  <div class="sample" aria-label="Örnek rapor görünümü">
+    <span class="stamp">Örnek · temsili veri</span>
+    <h3>Son 28 günün soru-cevap raporu</h3>
+    <div class="sg">
+      <div><b>214</b><span>toplam soru (günde ~7,6)</span></div>
+      <div><b>9,5 sa</b><span>ortanca cevap süresi</span></div>
+      <div><b>%31</b><span>24 saatten geç cevaplanan</span></div>
+      <div><b>12</b><span>şu an cevap bekleyen</span></div>
+    </div>
+    <div class="sb">
+      <div><span>Beden / kalıp</span><i style="width:100%"></i></div>
+      <div><span>Kargo / teslimat</span><i style="width:72%"></i></div>
+      <div><span>Stok / renk</span><i style="width:48%"></i></div>
+      <div><span>İade / değişim</span><i style="width:22%"></i></div>
+    </div>
+    <p class="note" style="margin-top:14px">Bu görsel örnektir. Senin raporundaki tüm sayılar mağazanın kendi sorularından hesaplanır.</p>
+  </div>
+</div></section>
+
+<section id="icerik"><div class="wrap">
+  <h2>Raporda neler var?</h2>
+  <p class="mute" style="margin-top:14px;max-width:700px;font-size:18px">Tahmin, ciro vaadi ya da "satışların şu kadar artar" yok. Sadece mağazanın kendi verisinden çıkan rakamlar.</p>
+  <div class="cards">
+    <div><span class="ic">⏱</span><h3>Cevap süren</h3><p>Ortanca ve ortalama cevap süresi; 1 saat içinde ve 24 saatten geç cevaplanan soruların oranı.</p></div>
+    <div><span class="ic">📥</span><h3>Bekleyen sorular</h3><p>Şu an cevap bekleyen soru sayısı ve en eskisinin kaç saattir beklediği.</p></div>
+    <div><span class="ic">🌙</span><h3>Mesai dışı yük</h3><p>Soruların ne kadarı akşam 20:00 sonrası, sabah 08:00 öncesi ya da hafta sonu geliyor.</p></div>
+    <div><span class="ic">🏷</span><h3>En sık konular</h3><p>Beden, kargo, stok, iade, orijinallik, kullanım: müşterilerin en çok neyi merak ettiği.</p></div>
+    <div><span class="ic">📦</span><h3>En çok soru alan ürünler</h3><p>Açıklamasını güçlendirirsen soru yükünü en çok azaltacak 5 ürün.</p></div>
+    <div><span class="ic">💬</span><h3>Örnek taslaklar</h3><p>Bekleyen ya da geç kalmış 3 soruna SoruPilot'un ürün bilginle yazacağı cevaplar. Hiçbiri gönderilmez.</p></div>
+  </div>
+</div></section>
+
+<section id="nasil" style="background:var(--alt)"><div class="wrap">
+  <h2>3 adımda rapor</h2>
+  <div class="how">
+    <div><div class="n">1 · Giriş</div><h3>Telegram ile giriş yap</h3><p>Şifre oluşturmazsın. Rapor özeti ve ileride taslaklar Telegram'ına gelir.</p></div>
+    <div><div class="n">2 · Bağla</div><h3>Entegrasyon bilgilerini gir</h3><p>Trendyol satıcı paneli → sağ üstte mağaza adı → <b>Hesap Bilgilerim</b> → <b>Entegrasyon Bilgileri</b>. Satıcı ID, API Key ve API Secret'ı kopyala.</p></div>
+    <div><div class="n">3 · Rapor</div><h3>Sonuçları gör</h3><p>Rapor ekranda açılır, özeti Telegram'ına düşer. Ücretsiz deneme onaylı modda başlar.</p></div>
+  </div>
+  <p class="note" style="margin-top:14px">Entegrasyon Bilgileri sayfasını sadece satıcı panelinin ana kullanıcısı görebilir.</p>
+</div></section>
+
+<section id="guvenlik" class="guard"><div class="wrap">
+  <h2>Verilerin nasıl korunuyor?</h2>
+  <ul>
+    <li><b>Rapor salt okunurdur.</b>Rapor için Trendyol'a hiçbir cevap gönderilmez, ürünlerine dokunulmaz.</li>
+    <li><b>Anahtarlar şifreli saklanır.</b>API Key ve API Secret veritabanında şifrelenmiş durur, ekranda ve kayıtlarda gösterilmez.</li>
+    <li><b>Tek tıkla silinir.</b>Panelden "Bağlantıyı kaldır" dediğin an Trendyol anahtarların silinir.</li>
+    <li><b>Müşteri kimliği tutulmaz.</b>Raporda soru metinleri ve ürünler kullanılır; soru soran müşterinin kimliği rapora girmez.</li>
+    <li><b>Onayın olmadan yayın yok.</b>Deneme onaylı modda başlar: her taslak önce Telegram'ına gelir.</li>
+    <li><b>Şeffaf metinler.</b>Ayrıntılar <a href="/gizlilik" style="color:#fff">Gizlilik ve KVKK</a> ile <a href="/sartlar" style="color:#fff">Kullanım şartları</a> sayfalarında.</li>
+  </ul>
+</div></section>
+
+<section id="sss"><div class="wrap">
+  <h2>Sık sorulanlar</h2>
+  <div class="faq">
+    <details><summary>Rapor gerçekten ücretsiz mi?</summary><p>Evet. Kart bilgisi istemiyoruz, rapor için ödeme yok. Raporla birlikte <span class="js-trial">7</span> günlük ücretsiz deneme de başlar; devam etmek istemezsen bir şey yapman gerekmez, deneme bitince tarama kendiliğinden durur.</p></details>
+    <details><summary>Rapor için neden API bilgisi gerekiyor?</summary><p>Mağazana gelen soruların tamamını ve cevaplanma zamanlarını sadece Trendyol'un satıcı API'si verir. Bu bilgiler olmadan doğru bir ölçüm yapılamaz.</p></details>
+    <details><summary>Bağlayınca SoruPilot benim yerime cevap yazar mı?</summary><p>Hayır, sen onaylamadıkça. Deneme onaylı modda başlar; yeni soruların taslakları Telegram'ına gelir, Gönder, Düzenle ya da Atla dersin.</p></details>
+    <details><summary>Rapor ne kadar sürer?</summary><p>Mağazanın soru sayısına göre genellikle bir dakikadan kısa. Çok soru alan mağazalarda biraz daha uzun sürebilir.</p></details>
+    <details><summary>Birden fazla mağazam var.</summary><p>Her mağaza için ayrı rapor alabilirsin. Ajanslar ve çok mağazalı satıcılar için <a href="https://t.me/SiyahKare" class="js-support">@SiyahKare</a> hesabına yaz.</p></details>
+  </div>
+</div></section>
+
+<section id="basla" class="start" style="background:var(--alt)"><div class="wrap">
+  <div>
+    <h2>Ücretsiz raporunu şimdi al</h2>
+    <p class="mute" style="margin-top:16px;font-size:18px">Telegram ile giriş yap, entegrasyon bilgilerini gir. Rapor bu sayfada açılır ve özeti Telegram'ına gelir.</p>
+    <p class="note" style="margin-top:18px">Takıldığın bir yer olursa <a href="https://t.me/SiyahKare" class="js-support">@SiyahKare</a> hesabına yaz, birlikte bağlayalım.</p>
+  </div>
+  <div class="fr" data-free-report><h3>Ücretsiz soru-cevap raporun</h3><p class="sub">Yükleniyor…</p></div>
+</div></section>
+
+<style>
+.end{background:var(--alt);text-align:center}
+.end h2{max-width:760px;margin:0 auto 18px}
+.end .cta{justify-content:center;margin-top:26px}
+footer{border-top:1px solid var(--line);padding:30px 0 44px;font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}footer a{color:inherit}
+</style>
+<footer><div class="wrap"><span>SoruPilot · <span class="js-operator">SiyahKare</span></span><span>Telegram <a href="https://t.me/SiyahKare" class="js-support">@SiyahKare</a> · <a href="mailto:onurmutlu@gmail.com" class="js-email">onurmutlu@gmail.com</a></span><span><a href="/gizlilik">Gizlilik ve KVKK</a> · <a href="/sartlar">Kullanım şartları</a></span><span>SoruPilot bağımsız bir yazılımdır; Trendyol ile bir ortaklığı yoktur. Trendyol, sahibinin tescilli markasıdır.</span></div></footer>
+<script>
+fetch("/api/public").then((r) => r.ok ? r.json() : null).then((p) => {
+  if (!p) return;
+  if (p.trial_days) document.querySelectorAll(".js-trial").forEach((n) => { n.textContent = p.trial_days; });
+  if (p.operator_name) document.querySelectorAll(".js-operator").forEach((n) => { n.textContent = p.operator_name; });
+  if (p.support_username) document.querySelectorAll(".js-support").forEach((a) => { a.textContent = "@" + p.support_username; a.href = "https://t.me/" + p.support_username; });
+  if (p.contact_email) document.querySelectorAll(".js-email").forEach((a) => { a.textContent = p.contact_email; a.href = "mailto:" + p.contact_email; });
+}).catch(() => {});
+</script>
+<script src="/static/report.js" defer></script>
+</body>
+</html>

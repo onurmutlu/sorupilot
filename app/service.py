@@ -8,7 +8,7 @@ import time
 
 import httpx
 
-from . import assistant
+from . import assistant, report as qa_report
 from .assistant import Draft
 from .crypto import Vault
 from .store import Store
@@ -21,6 +21,10 @@ NEW_PER_CYCLE = 10          # drafts per store per poll, so one busy store canno
 PRODUCT_TTL = 3600
 MONTH = 30 * 24 * 60 * 60   # the only subscription period Telegram allows
 RETENTION = 365 * 86400     # question history kept at most 12 months (see /gizlilik)
+REPORT_DAYS = 28            # free report period: two 14-day windows
+REPORT_WINDOW = 14 * 86400 * 1000
+REPORT_MAX_PAGES = 20       # per window, 50 questions a page
+REPORT_CACHE = 15 * 60      # a store gets a fresh report at most every 15 minutes
 
 
 class ServiceError(Exception):
@@ -41,6 +45,7 @@ class SoruPilot:
         self._factory = trendyol_factory or self._default_client
         self._products: dict[tuple[str, str], tuple[float, dict | None]] = {}
         self._playground: dict[tuple[int, str], int] = {}
+        self._reports: dict[int, tuple[float, dict]] = {}
         self._locks: dict[int, asyncio.Lock] = {}
         self._pruned = 0
 
@@ -162,6 +167,57 @@ class SoruPilot:
         result = await self.draft(store, {"text": question, "product_name": (product or {}).get("title", "")}, product)
         return {"answer": result.answer, "confident": result.confident, "note": result.note,
                 "product_found": product is not None}
+
+    # ---------- free Q&A report ----------
+    async def report(self, owner_id: int) -> dict:
+        """Read-only report of the store's last REPORT_DAYS days of questions, plus a few example drafts.
+
+        Never answers anything on Trendyol. Draws on the same encrypted credentials as the trial.
+        """
+        cached = self._reports.get(owner_id)
+        if cached and time.time() - cached[0] < REPORT_CACHE:
+            return cached[1]
+        store = self.store.store(owner_id)
+        if not store or not store["seller_id"]:
+            raise ServiceError("Önce Trendyol mağazanı bağla.")
+        client = self.client_for(store)
+        now_ms = int(time.time() * 1000)
+        start_ms = now_ms - REPORT_DAYS * 86400 * 1000
+        questions: list[dict] = []
+        try:
+            window_start = start_ms
+            while window_start < now_ms:
+                window_end = min(window_start + REPORT_WINDOW, now_ms)
+                page, pages = 0, 1
+                while page < min(pages, REPORT_MAX_PAGES):
+                    batch, pages = await client.questions_between(window_start, window_end, page=page, size=50)
+                    questions.extend(batch)
+                    if not batch:
+                        break
+                    page += 1
+                window_start = window_end + 1
+        except TrendyolError as exc:
+            raise ServiceError(str(exc), 429 if exc.status == 429 else 400) from None
+
+        result = qa_report.build(questions, now_ms, REPORT_DAYS)
+        samples = []
+        for q in qa_report.pick_samples(questions, limit=3):
+            product = await self._product(client, q.get("product_main_id", ""))
+            draft = await self.draft(store, q, product)
+            samples.append({"question": q["text"], "product_name": q.get("product_name", ""),
+                            "web_url": q.get("web_url", ""), "status": q.get("status", ""),
+                            "waited_hours": round(((q.get("answered_at") or now_ms) - (q.get("created_at") or now_ms))
+                                                  / 3_600_000, 1),
+                            "store_answer": q.get("answer", ""),
+                            "draft": draft.answer, "needs_seller": not draft.confident, "note": draft.note})
+        result["samples"] = samples
+        result["generated_at"] = now_ms // 1000
+        self._reports[owner_id] = (time.time(), result)
+
+        await self._notify(owner_id, html.escape(qa_report.telegram_summary(result)), panel_button=True)
+        await self._tell_admins(f"📊 Ücretsiz rapor: {html.escape(store['owner_name'] or str(owner_id))} (satıcı {store['seller_id']}) · "
+                                f"{result['total']} soru, bekleyen {result['waiting']}")
+        return result
 
     # ---------- polling ----------
     async def poll_all(self) -> None:

@@ -65,6 +65,7 @@ class FakeTrendyol:
         self.publication_failure = None
         self.creds = []
         self.seller_id = "777"
+        self.history, self.windows = [], []
 
     def __call__(self, seller_id, api_key, api_secret):
         self.creds.append((seller_id, api_key, api_secret))
@@ -81,6 +82,14 @@ class FakeTrendyol:
             raise self.fail_with
         answered = {qid for qid, _ in self.answers}
         return [q for q in self.questions if q["id"] not in answered]
+
+    async def questions_between(self, start_ms, end_ms, page=0, size=50):
+        if self.fail_with:
+            raise self.fail_with
+        self.windows.append((start_ms, end_ms, page))
+        rows = [q for q in self.history if start_ms <= q["created_at"] <= end_ms]
+        pages = max(1, -(-len(rows) // size))
+        return rows[page * size:(page + 1) * size], pages
 
     async def check(self):
         return len(await self.waiting_questions())

@@ -81,6 +81,22 @@ class TrendyolClient:
                     "endDate": end, "orderByField": "CreatedDate", "orderByDirection": "DESC"})
         return [normalize_question(q) for q in (data or {}).get("content", []) or []]
 
+    async def questions_between(self, start_ms: int, end_ms: int, page: int = 0, size: int = 50) -> tuple[list[dict], int]:
+        """All questions (any status) created in [start_ms, end_ms], one page. Returns (questions, total_pages).
+
+        Read-only: used by the free Q&A report. Callers keep each window to 14 days or less.
+        """
+        data = await self._request(
+            "GET", f"/integration/qna/sellers/{self.seller_id}/questions/filter",
+            params={"startDate": int(start_ms), "endDate": int(end_ms), "page": page, "size": size,
+                    "orderByField": "CreatedDate", "orderByDirection": "ASC"})
+        data = data or {}
+        try:
+            pages = int(data.get("totalPages") or 0)
+        except (TypeError, ValueError):
+            pages = 0
+        return [normalize_question(q) for q in data.get("content", []) or []], pages
+
     async def answer(self, question_id: int | str, text: str) -> str:
         text = text.strip()
         if not MIN_ANSWER <= len(text) <= MAX_ANSWER:
@@ -146,7 +162,15 @@ def normalize_question(q: dict) -> dict:
         "created_at": int(q.get("creationDate") or 0),
         "status": str(q.get("status") or ""),
         "answer": str(((q.get("answer") or {}).get("text")) or "") if isinstance(q.get("answer"), dict) else "",
+        "answered_at": _ms((q.get("answer") or {}).get("creationDate")) if isinstance(q.get("answer"), dict) else 0,
     }
+
+
+def _ms(value: object) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 _TAGS = re.compile(r"<[^>]+>")

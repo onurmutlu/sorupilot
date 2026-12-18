@@ -41,7 +41,7 @@ header .btn{min-height:40px;padding:0 16px;font-size:15px}
 </style>
 <header><div class="wrap">
   <a class="logo" href="#"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#0b5d63"/><path d="M7 9.5a6 6 0 1 1 6 6v2.5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="13" cy="21" r="1.6" fill="#e8622a"/></svg>SoruPilot</a>
-  <nav class="links"><a href="#akis">Nasıl çalışır</a><a href="#dene">Dene</a><a href="#hesap">Hesapla</a><a href="#fiyat">Fiyat</a><a href="#sss">SSS</a></nav>
+  <nav class="links"><a href="#rapor">Ücretsiz rapor</a><a href="#akis">Nasıl çalışır</a><a href="#dene">Dene</a><a href="#hesap">Hesapla</a><a href="#fiyat">Fiyat</a><a href="#sss">SSS</a></nav>
   <a class="btn js-bot" href="https://t.me/SiyahKare">Ücretsiz başla</a>
 </div></header>
 
@@ -63,7 +63,7 @@ header .btn{min-height:40px;padding:0 16px;font-size:15px}
     <div class="kicker"><i></i>Trendyol satıcıları için</div>
     <h1>Her müşteri sorusuna, satış soğumadan cevap.</h1>
     <p class="lead">SoruPilot mağazana gelen soruları birkaç dakikada yakalar, ürün bilgin ve kendi kurallarınla cevabı yazar, Telegram'dan onayını alıp Trendyol'da yayınlar. Bilmediği şeyi uydurmaz; emin olmadığı her soruyu sana sorar.</p>
-    <div class="cta"><a class="btn js-bot" href="https://t.me/SiyahKare">7 gün ücretsiz dene</a><a class="btn line" href="#dene">Bir soru dene</a></div>
+    <div class="cta"><a class="btn" href="#rapor">Ücretsiz raporunu al</a><a class="btn line" href="#dene">Bir soru dene</a></div>
     <div class="facts">
       <div><b>~2 dk</b><span>soru tarama aralığı</span></div>
       <div><b>1 dokunuş</b><span>Telegram'dan onay</span></div>
@@ -130,6 +130,32 @@ header .btn{min-height:40px;padding:0 16px;font-size:15px}
 @media(max-width:1000px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.step{border-bottom:1px solid var(--line)}.step:nth-child(2n){border-right:0}}
 @media(max-width:520px){.flow{grid-template-columns:minmax(0,1fr)}.step{border-right:0}}
 </style>
+
+<style>
+.rep .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,5vw,72px);align-items:start}
+.rep .tag{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--hot);margin-bottom:14px}
+.rep ul{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:14px}
+.rep li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:16.5px}
+.rep li::before{content:"✓";width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok);display:grid;place-items:center;font-weight:700;font-size:13px}
+.rep .more{display:inline-block;margin-top:22px;color:var(--teal);font-weight:600}
+@media(max-width:900px){.rep .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="rapor" class="rep"><div class="wrap">
+  <div>
+    <span class="tag">Ücretsiz · kart gerekmez</span>
+    <h2>Mağazanın soru-cevap raporunu 1 dakikada al.</h2>
+    <p class="mute" style="margin-top:16px;font-size:18px">Trendyol API bilgilerini bağla, son 28 günün müşteri sorularını senin için analiz edelim. Kendi rakamlarını gör, sonra karar ver.</p>
+    <ul>
+      <li><span><b>Ortanca cevap süren</b> ve 24 saati geçen soruların oranı</span></li>
+      <li><span><b>Şu an cevap bekleyen sorular</b> ve en eskisinin kaç saattir beklediği</span></li>
+      <li><span><b>En sık sorulan konular</b> ve en çok soru alan ürünlerin</span></li>
+      <li><span>Cevapsız sorularına <b>SoruPilot'un yazacağı örnek taslaklar</b></span></li>
+    </ul>
+    <p class="note" style="margin-top:20px">Rapor sadece okur; Trendyol'a hiçbir cevap gönderilmez. Raporla birlikte <span class="js-trial">7</span> günlük ücretsiz deneme de başlar, onaylı modda.</p>
+    <a class="more" href="/ucretsiz-rapor">Raporda neler var, verilerim nasıl korunuyor? →</a>
+  </div>
+  <div class="fr" data-free-report><h3>Ücretsiz soru-cevap raporun</h3><p class="sub">Yükleniyor…</p></div>
+</div></section>
 <section id="akis"><div class="wrap">
   <h2>Bir sorunun 2 dakikalık yolculuğu</h2>
   <p class="mute" style="margin-top:14px;max-width:680px;font-size:18px">Her cevap aynı kontrol zincirinden geçer. Hiçbir adım atlanmaz, hiçbir cevap kaynaksız yazılmaz.</p>
@@ -315,8 +341,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </style>
 <section class="end"><div class="wrap">
   <h2>Bu gece gelen soruları sabaha bırakma.</h2>
-  <p class="mute" style="font-size:18px">Kurulum 5 dakika. Trendyol bilgilerini gir, kurallarını yaz, ilk taslak Telegram'ına gelsin.</p>
-  <div class="cta"><a class="btn js-bot" href="https://t.me/SiyahKare">7 gün ücretsiz dene</a><a class="btn line" href="https://t.me/SiyahKare">Soru sor: @SiyahKare</a></div>
+  <p class="mute" style="font-size:18px">Önce ücretsiz raporunla mağazanın durumunu gör. Kurulum 5 dakika; ilk taslak Telegram'ına gelsin.</p>
+  <div class="cta"><a class="btn" href="#rapor">Ücretsiz raporunu al</a><a class="btn line" href="https://t.me/SiyahKare">Soru sor: @SiyahKare</a></div>
 </div></section>
 <footer><div class="wrap"><span>SoruPilot · <span class="js-operator">SiyahKare</span></span><span>Telegram <a href="https://t.me/SiyahKare" class="js-support">@SiyahKare</a> · <a href="mailto:onurmutlu@gmail.com" class="js-email">onurmutlu@gmail.com</a></span><span><a href="/gizlilik">Gizlilik ve KVKK</a> · <a href="/sartlar">Kullanım şartları</a></span><span>SoruPilot bağımsız bir yazılımdır; Trendyol ile bir ortaklığı yoktur. Trendyol, sahibinin tescilli markasıdır.</span></div></footer>
 
@@ -340,6 +366,7 @@ const PRODUCTS = [
    qs: ["iPhone ile uyumlu mu?", "Garantisi var mı?", "Pil kaç saat gidiyor?", "Kulaklıktan ses gelmiyor, numaranızı verir misiniz?"]}
 ];
 const FAQ = [
+  ["Ücretsiz rapor gerçekten ücretsiz mi?", "Evet. Kart istemiyoruz, rapor için ödeme yok. Raporla birlikte ücretsiz deneme de başlar; beğenmezsen panelden bağlantıyı kaldırırsın, anahtarların hemen silinir."],
   ["Cevaplar onayım olmadan gider mi?", "Varsayılan onaylı modda hayır. Otomatik modu açarsan sadece bilgisi net olan basit soruları kendisi gönderir; iade, şikâyet, hasar ve sağlık konuları her zaman onayına gelir."],
   ["Trendyol'a nasıl bağlanıyor?", "Satıcı panelinde Hesap Bilgilerim → Entegrasyon Bilgileri sayfasındaki Satıcı ID, API Key ve API Secret'ı panelimize girersin. Bağlantı anında test edilir, bilgiler şifrelenerek saklanır."],
   ["Bilmediği bir şey sorulursa ne olur?", "Tahmin etmez. Kibar bir taslak yazar, neyi kontrol etmen gerektiğini not olarak ekler ve soruyu onayına gönderir."],
@@ -509,5 +536,6 @@ if (location.pathname === "/" && !location.hostname.endsWith("claude.ai")) {
 }
 }
 </script>
+<script src="/static/report.js" defer></script>
 </body>
 </html>
