@@ -197,8 +197,11 @@ class Store:
         return {r["counted_status"]: r["n"] for r in rows}
 
     def prune(self, before: int) -> int:
-        """Delete handled questions older than `before` (privacy policy: at most 12 months)."""
-        return self._run("DELETE FROM questions WHERE created_at < ? AND status != 'pending'", (before,))
+        """Delete questions older than `before`, whatever their status (privacy policy: at most 12 months).
+
+        Unanswered (pending) rows are included: a seller who never acts on them must not keep customer
+        text past the promised limit. If Trendyol still lists such a question, the next poll treats it as new."""
+        return self._run("DELETE FROM questions WHERE created_at < ?", (before,))
 
     # payments
     def add_payment(self, charge_id: str, owner_id: int, amount: int, currency: str, recurring: bool,
@@ -214,6 +217,17 @@ class Store:
     def payments(self, owner_id: int, limit: int = 12) -> list[dict]:
         return self._all("SELECT * FROM payments WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
                          (owner_id, limit))
+
+    def active_subscription(self, owner_id: int, now: int) -> dict | None:
+        """The latest recurring Stars payment that still covers `now` and was not refunded, if any."""
+        return self._one("SELECT * FROM payments WHERE owner_id = ? AND recurring = 1 AND refunded = 0 "
+                         "AND paid_until > ? ORDER BY paid_until DESC LIMIT 1", (owner_id, now))
+
+    def covered_until(self, owner_id: int) -> int:
+        """End date of the furthest-reaching payment that was not refunded (0 if none)."""
+        row = self._one("SELECT MAX(paid_until) AS until FROM payments WHERE owner_id = ? AND refunded = 0",
+                        (owner_id,))
+        return int(row["until"] or 0) if row else 0
 
     def mark_refunded(self, charge_id: str) -> None:
         self._run("UPDATE payments SET refunded = 1 WHERE charge_id = ?", (charge_id,))

@@ -21,6 +21,7 @@ NEW_PER_CYCLE = 10          # drafts per store per poll, so one busy store canno
 PRODUCT_TTL = 3600
 MONTH = 30 * 24 * 60 * 60   # the only subscription period Telegram allows
 RETENTION = 365 * 86400     # question history kept at most 12 months (see /gizlilik)
+RENEWAL_GRACE = 86400       # a subscription this close to its end is left alone, so its renewal is never blocked
 REPORT_DAYS = 28            # free report period: two 14-day windows
 REPORT_WINDOW = 14 * 86400 * 1000
 REPORT_MAX_PAGES = 20       # per window, 50 questions a page
@@ -253,6 +254,8 @@ class SoruPilot:
             raise ServiceError("Yıldız ile ödeme şu an kapalı.", 404)
         if not self.store.store(owner_id):
             raise ServiceError("Hesap bulunamadı", 404)
+        if self.store.active_subscription(owner_id, int(time.time())):
+            raise ServiceError(self._already_subscribed_text(), 409)
         return await self.api(
             "createInvoiceLink", title=f"{self.settings.product_name} aylık"[:32],
             description=(f"{self.settings.product_name}: Trendyol sorularına AI cevap taslağı, Telegram'dan onay. "
@@ -261,16 +264,29 @@ class SoruPilot:
             prices=[{"label": "Aylık abonelik", "amount": self.settings.stars_price}],
             subscription_period=MONTH)
 
+    def _already_subscribed_text(self) -> str:
+        return ("Zaten aktif bir aboneliğin var, ikinci kez ücret alınmasın diye yenisini açmıyoruz. "
+                "Yönetmek ya da iptal ettiysen yeniden açmak için: Telegram → Ayarlar → Yıldızlarım → Abonelikler.")
+
+    def _blocks_new_subscription(self, owner_id: int, now: int) -> bool:
+        """True if a paid subscription already runs well past now (Telegram would charge both every month)."""
+        current = self.store.active_subscription(owner_id, now)
+        return bool(current and current["paid_until"] > now + RENEWAL_GRACE)
+
     async def on_pre_checkout(self, query: dict) -> None:
         """Telegram asks before charging; we must answer within 10 seconds."""
         error = ""
+        owner_id = query["from"]["id"]
         payload = query.get("invoice_payload", "")
-        if payload != f"sub:{query['from']['id']}":
+        if payload != f"sub:{owner_id}":
             error = "Bu ödeme bağlantısı sana ait değil. Panelden yeniden dene."
         elif query.get("currency") != "XTR" or query.get("total_amount") != self.settings.stars_price:
             error = "Fiyat güncellendi. Panelden yeni ödeme bağlantısı al."
-        elif not self.store.store(query["from"]["id"]):
+        elif not self.store.store(owner_id):
             error = "Önce botta /start yaz."
+        elif self._blocks_new_subscription(owner_id, int(time.time())):
+            # an old invoice link or a second /abonelik must not start a parallel subscription
+            error = self._already_subscribed_text()[:255]
         try:
             await self.api("answerPreCheckoutQuery", pre_checkout_query_id=query["id"], ok=not error,
                            **({"error_message": error} if error else {}))
@@ -286,12 +302,19 @@ class SoruPilot:
         now = int(time.time())
         # renewals carry the new end date; fall back to one month on top of what is left
         until = int(payment.get("subscription_expiration_date") or 0) or max(now, store["paid_until"]) + MONTH
+        renewal = payment.get("is_recurring") and not payment.get("is_first_recurring")
+        earlier = None if renewal else self.store.active_subscription(owner_id, now)
         if not self.store.add_payment(charge_id, owner_id, int(payment.get("total_amount", 0)),
                                       payment.get("currency", ""), bool(payment.get("is_recurring")), until):
             return  # already handled
-        self.store.update_store(owner_id, paid_until=max(until, store["paid_until"]), expiry_notified=0,
-                                active=1 if store["seller_id"] else store["active"])
-        renewal = payment.get("is_recurring") and not payment.get("is_first_recurring")
+        # `active` is left as the seller set it: a paused store stays paused after a payment, and an
+        # expired store resumes on its own because polling only checks the trial/paid dates
+        self.store.update_store(owner_id, paid_until=max(until, store["paid_until"]), expiry_notified=0)
+        if earlier and earlier["charge_id"] != charge_id:
+            # pre-checkout normally stops this; it can still slip through near the end of a period
+            await self._tell_admins(f"⚠️ Çift abonelik: {store['owner_name'] or owner_id} (id {owner_id}) "
+                                    f"zaten abone (charge {earlier['charge_id']}) ama yeni bir abonelik başlattı "
+                                    f"(charge {charge_id}). İade için: /iade {owner_id} {charge_id}")
         await self._notify(owner_id, ("🔁 Aboneliğin yenilendi" if renewal else "✅ Aboneliğin başladı, teşekkürler!")
                            + f"\nBir sonraki yenileme: {time.strftime('%d.%m.%Y', time.localtime(until))}")
         await self._tell_admins(f"💰 {'Yenileme' if renewal else 'Yeni abone'}: "
@@ -637,7 +660,9 @@ class SoruPilot:
                  "none": "Mağazanı bağladığında ücretsiz deneme başlar."}[v["plan"]]
         text = f"<b>Abonelik</b>\n{state}\n\nFiyat: {html.escape(self.settings.price_text)}"
         markup = None
-        if self.settings.stars_price:
+        if self.settings.stars_price and self.store.active_subscription(owner_id, int(time.time())):
+            text += "\n⭐ Yıldız aboneliğin açık. Yönetim ve iptal: Telegram → Ayarlar → Yıldızlarım → Abonelikler."
+        elif self.settings.stars_price:
             try:
                 link = await self.invoice_link(owner_id)
             except (ServiceError, TelegramError) as exc:
@@ -679,9 +704,19 @@ class SoruPilot:
                 return
             self.store.mark_refunded(charge_id)
             store = self.store.store(target)
-            self.store.update_store(target, paid_until=min(store["paid_until"], now))
+            # keep what the remaining, unrefunded payments still cover (e.g. refunding a duplicate subscription)
+            self.store.update_store(target, paid_until=min(store["paid_until"],
+                                                           max(now, self.store.covered_until(target))))
+            if paid["recurring"]:
+                try:  # a refund alone may leave the subscription renewing next month
+                    await self.api("editUserStarSubscription", user_id=target,
+                                   telegram_payment_charge_id=charge_id, is_canceled=True)
+                except TelegramError as exc:
+                    log.warning("Abonelik iptal edilemedi (%s): %s", charge_id, exc.description)
+            still_paid = self.store.store(target)["paid_until"] > now
             await self._reply(admin_id, f"İade edildi: {target} · {paid['amount']} {paid['currency']}")
-            await self._notify(target, "↩️ Ödemen iade edildi. Abonelik sona erdi.")
+            await self._notify(target, "↩️ Ödemen iade edildi." + (" Önceki aboneliğin devam ediyor."
+                                                                  if still_paid else " Abonelik sona erdi."))
             return
         if command == "/liste":
             lines = []
@@ -702,8 +737,7 @@ class SoruPilot:
             await self._reply(admin_id, "Bu id ile mağaza yok.")
             return
         paid_until = max(now, store["paid_until"]) + days * 86400
-        self.store.update_store(target, paid_until=paid_until, expiry_notified=0,
-                                active=1 if store["seller_id"] else store["active"])
+        self.store.update_store(target, paid_until=paid_until, expiry_notified=0)  # a paused store stays paused
         await self._reply(admin_id, f"Tamam: {target} → {time.strftime('%d.%m.%Y', time.localtime(paid_until))}")
         await self._notify(target, f"✅ Aboneliğin {days} gün uzatıldı. Teşekkürler!")
 

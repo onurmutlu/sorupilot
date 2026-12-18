@@ -151,3 +151,121 @@ def test_legal_pages(env):
     for path in ("/gizlilik", "/sartlar"):
         r = env.client.get(path)
         assert r.status_code == 200 and "{{" not in r.text and "SiyahKare" in r.text
+
+
+# --- review findings on PR #1: double subscription, paused store, retention ---
+
+def admin_texts(env):
+    return [m["text"] for m in env.api.of("sendMessage") if m["chat_id"] == ADMIN]
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_second_subscription_is_refused_while_one_is_active(env):
+    connect(env)
+    hook(env, paid(until=int(time.time()) + 30 * 86400))
+    # an old invoice link opened again: Telegram asks first, we say no
+    hook(env, pre_checkout())
+    answer = env.api.of("answerPreCheckoutQuery")[-1]
+    assert answer["ok"] is False and "Zaten aktif" in answer["error_message"]
+    assert len(answer["error_message"]) <= 255
+    # no new invoice from the panel or the bot command either
+    invoices = len(env.api.of("createInvoiceLink"))
+    r = env.client.post("/api/subscribe", headers=H)
+    assert r.status_code == 409
+    hook(env, start_update(OWNER, "/abonelik", update_id=60))
+    msg = env.api.of("sendMessage")[-1]
+    assert "reply_markup" not in msg and "Abonelikler" in msg["text"]
+    assert len(env.api.of("createInvoiceLink")) == invoices
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_new_subscription_allowed_after_refund_or_expiry(env):
+    connect(env)
+    hook(env, paid(until=int(time.time()) + 30 * 86400))
+    hook(env, start_update(ADMIN, f"/iade {OWNER} ch_1"))
+    hook(env, pre_checkout())
+    assert env.api.of("answerPreCheckoutQuery")[-1]["ok"] is True
+    hook(env, paid("ch_2", until=int(time.time()) - 60))  # an old one that already ran out
+    hook(env, pre_checkout())
+    assert env.api.of("answerPreCheckoutQuery")[-1]["ok"] is True
+    assert env.client.post("/api/subscribe", headers=H).status_code == 200
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_subscription_about_to_renew_is_not_blocked(env):
+    connect(env)
+    hook(env, paid(until=int(time.time()) + 3600))
+    hook(env, pre_checkout())
+    assert env.api.of("answerPreCheckoutQuery")[-1]["ok"] is True
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_duplicate_first_payment_is_flagged_to_admins(env):
+    connect(env)
+    now = int(time.time())
+    hook(env, paid("ch_1", until=now + 30 * 86400))
+    hook(env, paid("ch_9", until=now + 31 * 86400))  # slipped past pre-checkout
+    flagged = [t for t in admin_texts(env) if "Çift abonelik" in t]
+    assert len(flagged) == 1 and f"/iade {OWNER} ch_9" in flagged[0]
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_renewal_does_not_flag_duplicate(env):
+    connect(env)
+    now = int(time.time())
+    hook(env, paid("ch_1", until=now + 3600))
+    hook(env, paid("ch_2", until=now + 30 * 86400, first=False))
+    assert not [t for t in admin_texts(env) if "Çift abonelik" in t]
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_payment_keeps_paused_store_paused(env):
+    connect(env)
+    now = int(time.time())
+    hook(env, paid("ch_1", until=now + 3600))
+    env.service.set_active(OWNER, False)  # seller pressed Durdur
+    hook(env, paid("ch_2", until=now + 30 * 86400, first=False))
+    row = env.store.store(OWNER)
+    assert row["active"] == 0 and row["paid_until"] == now + 30 * 86400
+    assert all(s["owner_id"] != OWNER for s in env.store.pollable(int(time.time())))
+    hook(env, start_update(ADMIN, f"/uzat {OWNER} 10"))
+    assert env.store.store(OWNER)["active"] == 0
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_payment_resumes_expired_but_enabled_store(env):
+    connect(env)
+    now = int(time.time())
+    env.store.update_store(OWNER, trial_until=now - 10, paid_until=now - 5, expiry_notified=1)
+    assert all(s["owner_id"] != OWNER for s in env.store.pollable(now))
+    hook(env, paid("ch_3", until=now + 30 * 86400))
+    assert any(s["owner_id"] == OWNER for s in env.store.pollable(int(time.time())))
+
+
+def test_old_pending_questions_are_pruned_too(env):
+    connect(env)
+    env.ty.add(1)
+    env.ty.add(2, text="Beden tablosu var mı?")
+    env.client.post("/api/check-now", headers=H)
+    assert env.store.question(OWNER, 1)["status"] == "pending"
+    env.ty.questions.clear()
+    env.store._run("UPDATE questions SET created_at = ? WHERE id = 1", (int(time.time()) - 400 * 86400,))
+    env.client.portal.call(env.service.poll_all)
+    assert env.store.question(OWNER, 1) is None
+    assert env.store.question(OWNER, 2) is not None  # recent ones stay
+
+
+@pytest.mark.parametrize("env", [STARS], indirect=True)
+def test_refunding_duplicate_keeps_original_subscription(env):
+    connect(env)
+    now = int(time.time())
+    env.store.update_store(OWNER, trial_until=now - 10)
+    hook(env, paid("ch_1", until=now + 30 * 86400))
+    hook(env, paid("ch_9", until=now + 31 * 86400))  # duplicate that slipped through
+    hook(env, start_update(ADMIN, f"/iade {OWNER} ch_9"))
+    assert env.api.of("refundStarPayment")[-1]["telegram_payment_charge_id"] == "ch_9"
+    assert env.api.of("editUserStarSubscription")[-1] == {"user_id": OWNER, "telegram_payment_charge_id": "ch_9",
+                                                          "is_canceled": True}
+    assert env.store.store(OWNER)["paid_until"] == now + 30 * 86400
+    assert any(s["owner_id"] == OWNER for s in env.store.pollable(int(time.time())))
+    assert "devam ediyor" in [m["text"] for m in env.api.of("sendMessage") if m["chat_id"] == OWNER][-1]
