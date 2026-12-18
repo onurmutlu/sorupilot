@@ -2,6 +2,8 @@
 
 Trendyol müşteri sorularına yapay zekâ ile cevap taslağı yazar, satıcı Telegram'dan tek tuşla onaylar.
 
+> Bir [SiyahKare](https://siyahkare.com) ürünü · Durum: geliştiriliyor · [Site](https://sorupilot.siyahkare.com) · [Ürün sayfası](https://siyahkare.com/#/products/sorupilot)
+
 **Akış:** Trendyol'da yeni soru → SoruPilot 2 dakikada bir tarar → ürün bilgisi + mağaza kurallarıyla Claude taslak
 yazar → Telegram'a `✅ Gönder / ✏️ Düzenle / ⏭ Atla` butonlarıyla gelir → onaylanınca Trendyol'da yayınlanır.
 Otomatik modda emin olduğu basit soruları kendisi gönderir; şikâyet/iade/sağlık gibi konular her zaman onaya düşer.
@@ -81,3 +83,16 @@ ve hepsi tamamlanınca kaybolur. Kurallar için 5 kategoride hazır şablon var 
 ```bash
 pip install -r requirements-dev.txt && pytest -q
 ```
+
+### Trendyol yanıtının yayına alınma durumu
+
+Gönderim başarılı olunca Telegram ve panel önce **Gönderildi · teyit bekleniyor**
+gösterir. Sonraki mağaza taraması soruyu ID ile kontrol eder; Trendyol
+`ANSWERED` döndürdüğünde ve aktif yanıt ID'si bizim gönderimimizle eşleştiğinde
+**Yayınlandı** sayılır. Bir taramada mağaza başına en çok beş gönderim kontrol
+edilir. Tarama durduysa kontroller de durur; panelden **Şimdi tara** ile kontrol
+edilebilir.
+
+Trendyol aynı yanıtı reddeder ve soruyu tekrar açarsa satıcı düzenleyip yeniden
+gönderebilir. SoruPilot reddedilen metni otomatik tekrar göndermez. Kimliği
+eşleşmeyen dış yanıtlar ve daha eski, teyitsiz kayıtlar yayın sayısına eklenmez.

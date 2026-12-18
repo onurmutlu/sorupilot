@@ -61,8 +61,11 @@ class FakeTrendyol:
         self.questions, self.answers, self.products = [], [], {}
         self.fail_with = None
         self.answer_fail = None
+        self.publications, self.status_checks = {}, []
+        self.publication_failure = None
         self.creds = []
         self.seller_id = "777"
+        self.history, self.windows = [], []
 
     def __call__(self, seller_id, api_key, api_secret):
         self.creds.append((seller_id, api_key, api_secret))
@@ -80,6 +83,14 @@ class FakeTrendyol:
         answered = {qid for qid, _ in self.answers}
         return [q for q in self.questions if q["id"] not in answered]
 
+    async def questions_between(self, start_ms, end_ms, page=0, size=50):
+        if self.fail_with:
+            raise self.fail_with
+        self.windows.append((start_ms, end_ms, page))
+        rows = [q for q in self.history if start_ms <= q["created_at"] <= end_ms]
+        pages = max(1, -(-len(rows) // size))
+        return rows[page * size:(page + 1) * size], pages
+
     async def check(self):
         return len(await self.waiting_questions())
 
@@ -87,6 +98,13 @@ class FakeTrendyol:
         if self.answer_fail:
             raise self.answer_fail
         self.answers.append((qid, text))
+        return str(10_000 + len(self.answers))
+
+    async def question_status(self, qid):
+        self.status_checks.append(qid)
+        if self.publication_failure:
+            raise self.publication_failure
+        return self.publications.get(qid, ("WAITING_FOR_APPROVE", "", ""))
 
     async def product(self, pmid):
         return self.products.get(pmid)

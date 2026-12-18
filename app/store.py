@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS questions (
     draft           TEXT NOT NULL DEFAULT '',
     confident       INTEGER NOT NULL DEFAULT 0,
     note            TEXT NOT NULL DEFAULT '',     -- why it needs the seller
-    status          TEXT NOT NULL,                -- pending | auto_answered | answered | skipped | failed
+    status          TEXT NOT NULL,
     final_answer    TEXT NOT NULL DEFAULT '',
     tg_message_id   INTEGER NOT NULL DEFAULT 0,
     error           TEXT NOT NULL DEFAULT '',
@@ -68,6 +68,9 @@ EDITABLE = ("store_name", "mode", "rules", "tone", "signature")
 # Columns added after the first release: (table, column, definition). Applied on start, idempotent.
 MIGRATIONS = [
     ("stores", "tried", "INTEGER NOT NULL DEFAULT 0"),   # used the playground at least once (onboarding)
+    ("questions", "trendyol_answer_id", "TEXT NOT NULL DEFAULT ''"),
+    ("questions", "submission_seller_id", "TEXT NOT NULL DEFAULT ''"),
+    ("questions", "publication_checked_at", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 
@@ -162,6 +165,21 @@ class Store:
         return self._run("UPDATE questions SET status = ?, updated_at = ? WHERE owner_id = ? AND id = ? "
                          "AND status = 'pending'", (new_status, int(time.time()), owner_id, question_id)) > 0
 
+    def submitted_questions(self, owner_id: int, seller_id: str, limit: int) -> list[dict]:
+        return self._all(
+            "SELECT * FROM questions WHERE owner_id = ? AND submission_seller_id = ? "
+            "AND status IN ('submitted', 'submitted_auto') ORDER BY publication_checked_at, id LIMIT ?",
+            (owner_id, seller_id, limit))
+
+    def reconcile_submission(self, q: dict, **fields) -> bool:
+        fields["updated_at"] = int(time.time())
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        return self._run(
+            f"UPDATE questions SET {cols} WHERE owner_id = ? AND id = ? AND status = ? "
+            "AND submission_seller_id = ? AND trendyol_answer_id = ?",
+            (*fields.values(), q["owner_id"], q["id"], q["status"], q["submission_seller_id"],
+             q["trendyol_answer_id"])) > 0
+
     def recent_questions(self, owner_id: int, limit: int = 30) -> list[dict]:
         return self._all("SELECT * FROM questions WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
                          (owner_id, limit))
@@ -172,9 +190,11 @@ class Store:
                          "ORDER BY updated_at DESC LIMIT ?", (owner_id, limit))
 
     def stats(self, owner_id: int, since: int) -> dict:
-        rows = self._all("SELECT status, COUNT(*) AS n FROM questions WHERE owner_id = ? AND created_at >= ? "
-                         "GROUP BY status", (owner_id, since))
-        return {r["status"]: r["n"] for r in rows}
+        rows = self._all("SELECT CASE WHEN status IN ('answered', 'auto_answered') AND trendyol_answer_id = '' "
+                         "THEN 'legacy_answered' ELSE status END AS counted_status, COUNT(*) AS n "
+                         "FROM questions WHERE owner_id = ? AND created_at >= ? GROUP BY counted_status",
+                         (owner_id, since))
+        return {r["counted_status"]: r["n"] for r in rows}
 
     def prune(self, before: int) -> int:
         """Delete questions older than `before`, whatever their status (privacy policy: at most 12 months).

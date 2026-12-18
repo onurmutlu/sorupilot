@@ -81,3 +81,33 @@ def test_parse_and_policy():
     assert assistant.policy_problems("instagram hesabımızdan yazın") == ["Trendyol dışı kanal"]
     assert assistant.policy_problems("www.ornek.com adresine bakın")
     assert not assistant.policy_problems("Merhaba, 42 numara uygundur, 2 yıl garantilidir.")
+
+
+def test_answer_id_and_followup_status_use_documented_endpoints():
+    def handler(req):
+        if req.method == "POST":
+            assert req.url.path == "/integration/qna/sellers/1234/questions/55/answers"
+            return httpx.Response(200, json={"answerId": 500})
+        assert req.url.path == "/integration/qna/sellers/1234/questions/55"
+        return httpx.Response(200, json={"id": 55, "status": "ANSWERED", "answer": {"id": 500},
+                                         "rejectedAnswer": {"id": 499}})
+    c = client_with(handler)
+    assert run(c.answer(55, "Merhaba, evet stokta mevcuttur.")) == "500"
+    assert run(c.question_status(55)) == ("ANSWERED", "500", "499")
+
+
+def test_questions_between_sends_date_range_and_reads_answer_time():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, json={"totalPages": 3, "content": [
+            {"id": 7, "text": "Kalıbı nasıl?", "creationDate": 1765000000000, "status": "ANSWERED",
+             "answer": {"text": "Standart kalıp.", "creationDate": 1765003600000}}]})
+
+    rows, pages = run(client_with(handler).questions_between(1764000000000, 1765100000000, page=1))
+    params = seen[0].url.params
+    assert seen[0].method == "GET" and seen[0].url.path == "/integration/qna/sellers/1234/questions/filter"
+    assert params["startDate"] == "1764000000000" and params["endDate"] == "1765100000000" and params["page"] == "1"
+    assert "status" not in params
+    assert pages == 3 and rows[0]["answered_at"] == 1765003600000 and rows[0]["answer"] == "Standart kalıp."

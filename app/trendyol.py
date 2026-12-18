@@ -81,12 +81,37 @@ class TrendyolClient:
                     "endDate": end, "orderByField": "CreatedDate", "orderByDirection": "DESC"})
         return [normalize_question(q) for q in (data or {}).get("content", []) or []]
 
-    async def answer(self, question_id: int | str, text: str) -> None:
+    async def questions_between(self, start_ms: int, end_ms: int, page: int = 0, size: int = 50) -> tuple[list[dict], int]:
+        """All questions (any status) created in [start_ms, end_ms], one page. Returns (questions, total_pages).
+
+        Read-only: used by the free Q&A report. Callers keep each window to 14 days or less.
+        """
+        data = await self._request(
+            "GET", f"/integration/qna/sellers/{self.seller_id}/questions/filter",
+            params={"startDate": int(start_ms), "endDate": int(end_ms), "page": page, "size": size,
+                    "orderByField": "CreatedDate", "orderByDirection": "ASC"})
+        data = data or {}
+        try:
+            pages = int(data.get("totalPages") or 0)
+        except (TypeError, ValueError):
+            pages = 0
+        return [normalize_question(q) for q in data.get("content", []) or []], pages
+
+    async def answer(self, question_id: int | str, text: str) -> str:
         text = text.strip()
         if not MIN_ANSWER <= len(text) <= MAX_ANSWER:
             raise TrendyolError(400, f"Cevap {MIN_ANSWER}-{MAX_ANSWER} karakter olmalı")
-        await self._request("POST", f"/integration/qna/sellers/{self.seller_id}/questions/{int(question_id)}/answers",
-                            json={"text": text})
+        data = await self._request(
+            "POST", f"/integration/qna/sellers/{self.seller_id}/questions/{int(question_id)}/answers",
+            json={"text": text})
+        return answer_id(data, "answerId")
+
+    async def question_status(self, question_id: int) -> tuple[str, str, str]:
+        data = await self._request("GET", f"/integration/qna/sellers/{self.seller_id}/questions/{question_id}")
+        if not isinstance(data, dict) or str(data.get("id")) != str(question_id):
+            raise TrendyolError(None, "Trendyol soru durumu doğrulanamadı.")
+        return (str(data.get("status") or ""), answer_id(data.get("answer")),
+                answer_id(data.get("rejectedAnswer")))
 
     async def product(self, product_main_id: str) -> dict | None:
         """Approved product by productMainId, flattened to what the assistant needs."""
@@ -104,6 +129,11 @@ class TrendyolClient:
     async def close(self) -> None:
         if self._own_client:
             await self._client.aclose()
+
+
+def answer_id(data: object, key: str = "id") -> str:
+    value = str(data.get(key, "")) if isinstance(data, dict) else ""
+    return value if value.isascii() and value.isdecimal() and len(value) <= 30 else ""
 
 
 def _error_text(response: httpx.Response) -> str:
@@ -132,7 +162,15 @@ def normalize_question(q: dict) -> dict:
         "created_at": int(q.get("creationDate") or 0),
         "status": str(q.get("status") or ""),
         "answer": str(((q.get("answer") or {}).get("text")) or "") if isinstance(q.get("answer"), dict) else "",
+        "answered_at": _ms((q.get("answer") or {}).get("creationDate")) if isinstance(q.get("answer"), dict) else 0,
     }
+
+
+def _ms(value: object) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 _TAGS = re.compile(r"<[^>]+>")
