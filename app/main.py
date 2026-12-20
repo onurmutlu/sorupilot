@@ -315,11 +315,11 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
         writer.writerow(["id", "created_at", "product", "question", "draft", "final_answer", "status", "note"])
         def safe_cell(value):
             value = str(value or "")
-            return "'" + value if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else value
+            return "'" + value if (value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@"))) else value
         for row in rows:
             writer.writerow([safe_cell(row[k]) for k in
                              ("id", "created_at", "product_name", "text", "draft", "final_answer", "status", "note")])
-        return Response("\\ufeff" + output.getvalue(), media_type="text/csv; charset=utf-8",
+        return Response("\ufeff" + output.getvalue(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="sorupilot-questions.csv"',
                                  "Cache-Control": "no-store"})
 
