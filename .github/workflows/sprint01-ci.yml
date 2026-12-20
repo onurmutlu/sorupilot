@@ -23,5 +23,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements.txt pytest
       - run: python -m compileall -q app tests
+      - name: Mini App JavaScript syntax
+        run: node --check webapp/app.js
       - name: Offline tests
         run: python -m pytest -q tests
