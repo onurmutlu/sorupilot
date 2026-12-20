@@ -56,6 +56,13 @@ CREATE TABLE IF NOT EXISTS payments (
     refunded        INTEGER NOT NULL DEFAULT 0,
     created_at      INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reply_templates (
+    owner_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (owner_id, title)
+);
 CREATE TABLE IF NOT EXISTS edits (
     owner_id        INTEGER PRIMARY KEY,          -- the question this owner is rewriting right now
     question_id     INTEGER NOT NULL,
@@ -134,6 +141,21 @@ class Store:
 
     def seller_taken(self, seller_id: str, owner_id: int) -> bool:
         return self._one("SELECT 1 FROM stores WHERE seller_id = ? AND owner_id != ?", (seller_id, owner_id)) is not None
+
+    def reply_templates(self, owner_id: int) -> list[dict]:
+        return self._all("SELECT title, answer, updated_at FROM reply_templates WHERE owner_id = ? ORDER BY title", (owner_id,))
+
+    def save_reply_template(self, owner_id: int, title: str, answer: str) -> bool:
+        with self._lock:
+            existing = self._db.execute("SELECT 1 FROM reply_templates WHERE owner_id = ? AND title = ?", (owner_id, title)).fetchone()
+            count = self._db.execute("SELECT COUNT(*) FROM reply_templates WHERE owner_id = ?", (owner_id,)).fetchone()[0]
+            if not existing and count >= 100:
+                return False
+            self._db.execute("INSERT INTO reply_templates VALUES (?, ?, ?, ?) ON CONFLICT(owner_id, title) DO UPDATE SET answer=excluded.answer, updated_at=excluded.updated_at", (owner_id, title, answer, int(time.time())))
+            return True
+
+    def delete_reply_template(self, owner_id: int, title: str) -> bool:
+        return self._run("DELETE FROM reply_templates WHERE owner_id = ? AND title = ?", (owner_id, title)) > 0
 
     # questions
     def question(self, owner_id: int, question_id: int) -> dict | None:
