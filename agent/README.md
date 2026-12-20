@@ -73,3 +73,18 @@ python -m agent telegram-poll --allow-live
 ```
 
 Notify sends only to the configured operator. Poll processes one batch and persists the update offset. Use a single poller; callback access is restricted to the configured operator's private chat, and callbacks bind the draft revision. Neither action contacts prospects. No continuous scheduler is installed. Integration tests use mocked AI and local Telegram callback fixtures; no live credentials or API calls were used. Total lead-agent unit tests: 15.
+
+## Daily local pipeline and Growth Engine handoff
+
+```sh
+python -m agent daily --limit 15
+python -m agent handoff > lead-handoff.json
+```
+
+The daily command is network-free, uses Europe/Istanbul calendar days, ranks verified observations at score >=25 with at least five questions and one unanswered question, excludes observations older than seven days, and prepares at most 15 drafts per day. Existing manual draft events count against the automatic budget. The budget and draft generation are atomic in SQLite; repeat runs do not replenish it. Manual draft commands are not quota-limited. These thresholds are provisional, not sales-performance evidence.
+
+Schedule the command externally only if desired, for example with cron and a fixed absolute database path. No external scheduler is installed.
+
+The handoff is a versioned full JSON snapshot with SHA-256 lead IDs derived from canonical store URLs, aggregate evidence, funnel status, and a suppression list (IDs only). A downstream Growth Engine importer must upsert IDs, remove/suppress tombstoned leads, and must not contact prospects automatically. URL slug aliases are not yet reconciled, and the Growth Engine consumer itself is not implemented or verified. Store the JSON privately.
+
+CI runs network-free lead-agent unit tests on changes. Local tests: 19 passing. Live Trendyol discovery remains disabled pending access and visibility verification; no production configuration or paid service is activated by this release.
