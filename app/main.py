@@ -287,6 +287,17 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
             "daily": series,
         }
 
+    @app.get("/api/billing")
+    async def billing(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        account = store.store(owner_id)
+        now = int(time.time())
+        rows = store.payments(owner_id, 100)
+        return {"plan": service.view(owner_id)["plan"], "paid_until": account["paid_until"],
+                "trial_until": account["trial_until"], "active": max(account["paid_until"], account["trial_until"]) > now,
+                "payments": [{k: p[k] for k in ("amount", "currency", "recurring", "paid_until", "refunded", "created_at")} for p in rows],
+                "history_limit": 100}
+
     @app.get("/api/analytics/ai-usage")
     async def ai_usage(days: int = 30, x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
         if days not in (7, 14, 30, 90):
