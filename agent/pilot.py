@@ -7,6 +7,7 @@ import os
 from datetime import datetime,timezone
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
 from .__main__ import connect, score
 from .discovery import import_rows
@@ -65,11 +66,12 @@ th,td{{padding:12px;text-align:left;border-bottom:1px solid #303d4e}}th{{color:#
 def server(port):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path=="/health":
+            path=urlsplit(self.path).path
+            if path=="/health":
                 status,kind,body=200,"application/json",json.dumps({"status":"ok","synthetic_only":True})
-            elif self.path=="/v1/demo":
+            elif path=="/v1/demo":
                 status,kind,body=200,"application/json",json.dumps(demo(),ensure_ascii=False)
-            elif self.path=="/":
+            elif path=="/":
                 status,kind,body=200,"text/html; charset=utf-8",page(demo())
             else:
                 status,kind,body=404,"text/plain","Not found"
