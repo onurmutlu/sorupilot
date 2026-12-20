@@ -10,6 +10,7 @@ import httpx
 
 from . import assistant, report as qa_report
 from .assistant import Draft
+from .quality import assess
 from .crypto import Vault
 from .store import Store
 from .telegram import TelegramError
@@ -170,7 +171,8 @@ class SoruPilot:
             product = await self._product(self.client_for(store), product_main_id.strip())
         result = await self.draft(store, {"text": question, "product_name": (product or {}).get("title", "")}, product)
         return {"answer": result.answer, "confident": result.confident, "note": result.note,
-                "product_found": product is not None}
+                "product_found": product is not None,
+                "quality": assess(result.answer, result.confident, product is not None)}
 
     # ---------- free Q&A report ----------
     async def report(self, owner_id: int) -> dict:
