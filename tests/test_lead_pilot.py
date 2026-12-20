@@ -22,7 +22,7 @@ class PilotTests(unittest.TestCase):
         thread.start()
         try:
             for route,status in (("/?utm_source=chatgpt.com",200),
-                                 ("/health?test=1",200),("/v1/demo?test=1",200),
+                                 ("/health?test=1",200),("/v1/demo?test=1",200),("/report?utm_source=chatgpt.com",200),
                                  ("/missing?test=1",404)):
                 conn=http.client.HTTPConnection("127.0.0.1",srv.server_port,timeout=3)
                 conn.request("GET",route)
