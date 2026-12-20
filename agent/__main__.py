@@ -67,6 +67,13 @@ def main():
     status.add_argument("store_id", type=int)
     status.add_argument("target", choices=STATUSES)
     sub.add_parser("import").add_argument("path")
+    sub.add_parser("doctor")
+    seller_pilot=sub.add_parser("seller-pilot")
+    seller_pilot.add_argument("--output",required=True)
+    seller_pilot.add_argument("--demo",action="store_true")
+    seller_pilot.add_argument("--days",type=int,default=7)
+    seller_pilot.add_argument("--seller-authorized",action="store_true")
+    seller_pilot.add_argument("--allow-live",action="store_true")
     seller_report=sub.add_parser("seller-report")
     report_source=seller_report.add_mutually_exclusive_group(required=True)
     report_source.add_argument("--demo",action="store_true")
@@ -82,6 +89,21 @@ def main():
     args = parser.parse_args()
     if args.command == "scan":
         parser.exit(2, "Disabled: live adapters are not implemented or authorized.\n")
+    if args.command == "doctor":
+        import json
+        from .readiness import readiness
+        print(json.dumps(readiness(),indent=2))
+        return
+    if args.command == "seller-pilot":
+        import asyncio,json
+        from .seller_pilot import create_report
+        try:
+            result=asyncio.run(create_report(args.output,demo=args.demo,days=args.days,
+                        authorized=args.seller_authorized,live=args.allow_live))
+            print(json.dumps(result,indent=2))
+        except (OSError,ValueError,KeyError,TypeError):
+            parser.exit(2,"Report failed: check output path, authorization, and audit configuration\n")
+        return
     if args.command == "seller-report":
         from .seller_report import report, sample, from_file
         try:
