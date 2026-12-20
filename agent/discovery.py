@@ -31,6 +31,7 @@ def import_snapshot(db, path, score):
     imported = skipped = 0
     seen = set()
     with db:
+        db.execute("BEGIN IMMEDIATE")
         for row in rows:
             url = shop_url(row["store_url"])
             if url in seen:
@@ -67,6 +68,11 @@ def import_snapshot(db, path, score):
                         oldest_unanswered_hours=excluded.oldest_unanswered_hours""",
                        (name,url,category,observed,score(total,unanswered,median,oldest),
                         total,unanswered,median,oldest))
+            if current and current[1] in ("drafted", "approved"):
+                db.execute("DELETE FROM drafts WHERE store_id=?", (current[0],))
+                db.execute("UPDATE stores SET status='new' WHERE id=?", (current[0],))
+                db.execute("INSERT INTO events(store_id,type,payload) VALUES(?, 'draft_invalidated', ?)",
+                           (current[0], json.dumps({"observed_at": observed})))
             db.execute("""INSERT INTO events(store_id,type,payload)
                        SELECT id,'snapshot_imported',? FROM stores WHERE store_url=?""",
                        (json.dumps({"observed_at": observed, "total_questions": total,
