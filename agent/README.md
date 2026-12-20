@@ -144,3 +144,13 @@ python -m agent seller-audit --days 7 --seller-authorized --allow-live
 The command requires both flags, uses the official production seller Q&A filter endpoint, validates the 1–14 day date window, and reads pagination totals for WAITING_FOR_ANSWER and ANSWERED with size=1. It does not page through or store question text, answer text, names, or customer IDs. No retries; it stops on HTTP errors, redirects, or malformed status/count responses. Other statuses are excluded; the report is a filtered two-request observation, not an atomic snapshot or total of all customer questions. No automatic import, drafting, prospect contact or CRM mutation. Output contains the seller ID and aggregate business counts; treat it as private. No paid AI calls. Live credentials have not been tested; 34 local lead-agent tests passed using synthetic fixtures.
 
 References: https://developers.trendyol.com/reference/getquestionfilter and https://developers.trendyol.com/v2.0/docs/getting-customer-questions .
+
+## Seller-facing audit report
+
+Generate an explicitly synthetic report locally:
+
+```sh
+python -m agent seller-report --demo > example-report.html
+```
+
+For a seller-authorized aggregate JSON produced by `seller-audit`, optionally generate a private HTML report with `python -m agent seller-report --input audit.json > seller-report.html`. Use a private directory and restrict file permissions before writing real data. The report validates counts, denominator, ratio, timestamps and scope; it removes seller IDs and ignores message fields. It contains no external assets, tracking, AI calls, or prospect delivery. The input provenance is not independently authenticated. No revenue, ROI, response-time or conversion claim is inferred. Share only with the authorized seller. The public synthetic pilot now exposes `/report` with generated fictional data exclusively; it cannot import JSON or access seller secrets. 38 local tests passed.
