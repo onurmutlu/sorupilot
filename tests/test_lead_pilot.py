@@ -1,5 +1,7 @@
 import unittest
-from agent.pilot import demo,page
+from agent.pilot import demo,page,server
+import http.client
+import threading
 
 
 class PilotTests(unittest.TestCase):
@@ -13,3 +15,22 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(all(x["name"].startswith("Kurgusal") for x in result["staged"]))
         self.assertNotIn("do_not_contact",[x["status"] for x in result["staged"]])
         self.assertIn("TEST ORTAMI",page(result))
+
+    def test_query_parameters_do_not_change_routing(self):
+        srv=server(0)
+        thread=threading.Thread(target=srv.serve_forever,daemon=True)
+        thread.start()
+        try:
+            for route,status in (("/?utm_source=chatgpt.com",200),
+                                 ("/health?test=1",200),("/v1/demo?test=1",200),
+                                 ("/missing?test=1",404)):
+                conn=http.client.HTTPConnection("127.0.0.1",srv.server_port,timeout=3)
+                conn.request("GET",route)
+                res=conn.getresponse()
+                self.assertEqual(res.status,status)
+                res.read()
+                conn.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            thread.join()
