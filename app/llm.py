@@ -5,12 +5,17 @@
 from __future__ import annotations
 
 import json
+import logging
 
 import httpx
 
+log = logging.getLogger("sorupilot.llm")
+
 
 class LLMError(Exception):
-    pass
+    def __init__(self, message: str, retryable: bool = False):
+        super().__init__(message)
+        self.retryable = retryable
 
 
 class AnthropicLLM:
@@ -26,9 +31,10 @@ class AnthropicLLM:
                 json={"model": self.model, "max_tokens": 600, "system": system, "messages": messages},
             )
         except httpx.HTTPError as exc:
-            raise LLMError(type(exc).__name__) from None
+            raise LLMError(f"anthropic {type(exc).__name__}", retryable=True) from None
         if response.status_code != 200:
-            raise LLMError(f"anthropic {response.status_code}")
+            retryable = response.status_code in (429, 529) or response.status_code >= 500
+            raise LLMError(f"anthropic {response.status_code}", retryable=retryable)
         data = response.json()
         return "".join(part.get("text", "") for part in data.get("content", []) if part.get("type") == "text")
 
@@ -36,7 +42,14 @@ class AnthropicLLM:
         await self.client.aclose()
 
 
-class OpenAILLM:
+class OpenAICompatibleLLM:
+    """Any OpenAI-style /chat/completions endpoint (OpenAI, Groq, Cerebras)."""
+
+    name = "openai"
+    url = "https://api.openai.com/v1/chat/completions"
+    max_tokens = 600
+    extra: dict = {}
+
     def __init__(self, api_key: str, model: str, client: httpx.AsyncClient | None = None):
         self.api_key, self.model = api_key, model
         self.client = client or httpx.AsyncClient(timeout=httpx.Timeout(45.0))
@@ -44,19 +57,62 @@ class OpenAILLM:
     async def __call__(self, system: str, messages: list[dict]) -> str:
         try:
             response = await self.client.post(
-                "https://api.openai.com/v1/chat/completions",
+                self.url,
                 headers={"Authorization": f"Bearer {self.api_key}"},
-                json={"model": self.model, "max_tokens": 600,
+                json={"model": self.model, "max_completion_tokens": self.max_tokens, **self.extra,
                       "messages": [{"role": "system", "content": system}, *messages]},
             )
         except httpx.HTTPError as exc:
-            raise LLMError(type(exc).__name__) from None
+            raise LLMError(f"{self.name} {type(exc).__name__}", retryable=True) from None
         if response.status_code != 200:
-            raise LLMError(f"openai {response.status_code}")
-        return response.json()["choices"][0]["message"]["content"] or ""
+            # 429: rate limit; 498: Groq flex capacity; 5xx: provider trouble. Worth trying another provider.
+            retryable = response.status_code in (429, 498) or response.status_code >= 500
+            raise LLMError(f"{self.name} {response.status_code}", retryable=retryable)
+        return response.json()["choices"][0]["message"].get("content") or ""
 
     async def close(self):
         await self.client.aclose()
+
+
+class OpenAILLM(OpenAICompatibleLLM):
+    pass
+
+
+class GroqLLM(OpenAICompatibleLLM):
+    """Groq's free tier: https://console.groq.com"""
+
+    name = "groq"
+    url = "https://api.groq.com/openai/v1/chat/completions"
+
+
+class CerebrasLLM(OpenAICompatibleLLM):
+    """Cerebras' free tier: https://cloud.cerebras.ai. Its default model reasons before answering,
+    and the reasoning counts toward the token limit, so it gets more room and is told to think briefly."""
+
+    name = "cerebras"
+    url = "https://api.cerebras.ai/v1/chat/completions"
+    max_tokens = 2000
+    extra = {"reasoning_effort": "low"}
+
+
+class FallbackLLM:
+    """Ask `primary`; if it is rate-limited, over capacity or unreachable, ask `backup` instead."""
+
+    def __init__(self, primary, backup):
+        self.primary, self.backup = primary, backup
+
+    async def __call__(self, system: str, messages: list[dict]) -> str:
+        try:
+            return await self.primary(system, messages)
+        except LLMError as exc:
+            if not exc.retryable:
+                raise
+            log.warning("%s, yedek modele geçiliyor", exc)
+        return await self.backup(system, messages)
+
+    async def close(self):
+        await self.primary.close()
+        await self.backup.close()
 
 
 class EchoLLM:
@@ -73,9 +129,17 @@ class EchoLLM:
         return None
 
 
-def make_llm(provider: str, api_key: str, model: str):
+def make_llm(settings):
+    provider = settings.llm_provider
+    if provider == "groq":
+        groq = GroqLLM(settings.groq_api_key, settings.groq_model)
+        if settings.cerebras_api_key:
+            return FallbackLLM(groq, CerebrasLLM(settings.cerebras_api_key, settings.cerebras_model))
+        return groq
+    if provider == "cerebras":
+        return CerebrasLLM(settings.cerebras_api_key, settings.cerebras_model)
     if provider == "anthropic":
-        return AnthropicLLM(api_key, model)
+        return AnthropicLLM(settings.llm_api_key, settings.llm_model)
     if provider == "openai":
-        return OpenAILLM(api_key, model)
+        return OpenAILLM(settings.llm_api_key, settings.llm_model)
     return EchoLLM()

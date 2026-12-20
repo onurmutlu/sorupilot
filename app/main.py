@@ -97,7 +97,7 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
     store = store or Store(settings.db_path)
     own_api, own_llm = api is None, llm is None
     api = api or BotAPI(settings.bot_token)
-    llm = llm or make_llm(settings.llm_provider, settings.llm_api_key, settings.llm_model)
+    llm = llm or make_llm(settings)
     service = SoruPilot(api, llm, settings, store, Vault(settings.encryption_key), trendyol_factory=trendyol_factory)
 
     @contextlib.asynccontextmanager
