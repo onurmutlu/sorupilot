@@ -151,7 +151,10 @@ class SoruPilot:
         except Exception as exc:  # the model being down must never lose a question
             log.warning("AI taslak üretemedi: %s", exc)
             return Draft("", False, "Yapay zekâ şu an cevap üretemedi, elle yazman gerekiyor.")
-        return assistant.parse(raw)
+        draft = assistant.parse(raw)
+        if product is None and draft.confident:
+            return Draft(draft.answer, False, "Ürün bilgisi doğrulanamadı; satıcı onayı gerekli.")
+        return draft
 
     async def playground(self, owner_id: int, question: str, product_main_id: str = "") -> dict:
         store = self.store.store(owner_id)
@@ -299,6 +302,13 @@ class SoruPilot:
             log.warning("Tanınmayan ödeme: %s", payment.get("invoice_payload"))
             return
         store = self.store.store(owner_id)
+        if not store or payment.get("currency") != "XTR":
+            log.warning("Geçersiz ödeme hesabı veya para birimi")
+            return
+        amount = payment.get("total_amount")
+        if type(amount) is not int or amount <= 0:
+            log.warning("Geçersiz ödeme tutarı")
+            return
         now = int(time.time())
         # renewals carry the new end date; fall back to one month on top of what is left
         until = int(payment.get("subscription_expiration_date") or 0) or max(now, store["paid_until"]) + MONTH
