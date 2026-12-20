@@ -7,10 +7,10 @@ from pathlib import Path
 from .seller_audit import STATUSES
 
 
-def sample():
+def sample(days=7):
     now=datetime.now(timezone.utc)
     return {"source":"synthetic_demo","observed_at":now.isoformat(),
-            "window_start":(now-timedelta(days=7)).isoformat(),"window_end":now.isoformat(),
+            "window_start":(now-timedelta(days=days)).isoformat(),"window_end":now.isoformat(),
             "status_counts":{"WAITING_FOR_ANSWER":6,"ANSWERED":14},"filtered_total":20,
             "waiting_ratio":0.3,"excluded_other_statuses":True,"atomic_snapshot":False,
             "requests":0,"crm_written":False}
