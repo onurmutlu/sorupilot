@@ -317,8 +317,8 @@
     summary.textContent = "Yükleniyor…";
     daily.replaceChildren(); products.replaceChildren();
     try {
-      const [data, productData] = await Promise.all([
-        api("/api/analytics?days=" + days), api("/api/analytics/products?days=" + days)
+      const [data, productData, intentData] = await Promise.all([
+        api("/api/analytics?days=" + days), api("/api/analytics/products?days=" + days), api("/api/analytics/intents?days=" + days)
       ]);
       if (request !== analyticsRequest) return;
       summary.replaceChildren();
@@ -329,6 +329,15 @@
         row.append(el("span", "", label), el("b", "", String(value)));
         summary.append(row);
       }
+      summary.append(el("h3", "", "Müşteri talep kategorileri"));
+      const labels = {shipping:"Kargo", returns:"İade", size:"Beden", stock:"Stok", price:"Fiyat", warranty:"Garanti", product:"Ürün", other:"Diğer"};
+      for (const [key, count] of Object.entries(intentData.counts).sort((a,b) => b[1]-a[1])) {
+        if (!count) continue;
+        const row = el("div", "row between");
+        row.append(el("span", "", labels[key] || key), el("b", "", String(count)));
+        summary.append(row);
+      }
+      summary.append(el("p", "muted small", "Bir soru birden fazla kategoriye girebilir." + (intentData.truncated ? " Son 5000 soru analiz edildi." : "")));
       const max = Math.max(1, ...data.daily.map(r => r.questions));
       for (const r of data.daily) {
         const row = el("div", "analytics-row");
