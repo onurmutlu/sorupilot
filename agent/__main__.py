@@ -67,6 +67,10 @@ def main():
     status.add_argument("store_id", type=int)
     status.add_argument("target", choices=STATUSES)
     sub.add_parser("import").add_argument("path")
+    seller_audit=sub.add_parser("seller-audit")
+    seller_audit.add_argument("--days",type=int,default=7)
+    seller_audit.add_argument("--seller-authorized",action="store_true")
+    seller_audit.add_argument("--allow-live",action="store_true")
     audit=sub.add_parser("audit-import")
     audit.add_argument("path")
     audit.add_argument("--seller-authorized",action="store_true")
@@ -74,6 +78,15 @@ def main():
     args = parser.parse_args()
     if args.command == "scan":
         parser.exit(2, "Disabled: live adapters are not implemented or authorized.\n")
+    if args.command == "seller-audit":
+        import asyncio,json
+        from .seller_audit import run,AuditError
+        try:
+            result=asyncio.run(run(args.days,args.seller_authorized,args.allow_live))
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+        except AuditError as exc:
+            parser.exit(2,str(exc)+"\n")
+        return
     if args.command == "dashboard":
         from .dashboard import serve
         serve(args.db,args.port)
