@@ -294,14 +294,68 @@
     try { renderQuestions(await api("/api/questions")); } catch (err) { toast(err.message); }
   }
 
+  let analyticsRequest = 0;
+  async function loadAnalytics() {
+    const request = ++analyticsRequest;
+    const days = $("analytics-days").value;
+    const summary = $("analytics-summary"), daily = $("analytics-daily"), products = $("analytics-products");
+    summary.textContent = "Yükleniyor…";
+    daily.replaceChildren(); products.replaceChildren();
+    try {
+      const [data, productData] = await Promise.all([
+        api("/api/analytics?days=" + days), api("/api/analytics/products?days=" + days)
+      ]);
+      if (request !== analyticsRequest) return;
+      summary.replaceChildren();
+      const totals = data.totals;
+      for (const [label, value] of [["Soru", totals.questions], ["Cevaplanan", totals.answered],
+        ["Bekleyen", totals.pending], ["Hata", totals.failed], ["Cevap oranı", totals.answer_rate + "%"]]) {
+        const row = el("div", "row between");
+        row.append(el("span", "", label), el("b", "", String(value)));
+        summary.append(row);
+      }
+      const max = Math.max(1, ...data.daily.map(r => r.questions));
+      for (const r of data.daily) {
+        const row = el("div", "analytics-row");
+        const bar = el("progress"); bar.max = max; bar.value = r.questions;
+        bar.setAttribute("aria-label", r.day + ": " + r.questions + " soru");
+        row.append(el("span", "small", r.day), bar, el("b", "", String(r.questions)));
+        daily.append(row);
+      }
+      if (!data.daily.length) daily.append(el("p", "muted", "Bu dönemde soru yok."));
+      for (const r of productData.products) {
+        const item = el("div", "q");
+        item.append(el("b", "", r.product), el("p", "muted small",
+          r.questions + " soru · " + r.answered + " cevap · " + r.pending + " bekleyen"));
+        products.append(item);
+      }
+      if (!productData.products.length) products.append(el("p", "muted", "Ürün verisi yok."));
+    } catch (err) {
+      if (request === analyticsRequest) summary.textContent = err.message;
+    }
+  }
+
+  async function exportQuestions() {
+    const response = await fetch("/api/questions/export.csv", {headers: authHeaders(), cache: "no-store"});
+    if (!response.ok) throw new Error("Rapor indirilemedi. Oturumunu kontrol et.");
+    const url = URL.createObjectURL(await response.blob());
+    const link = el("a"); link.href = url; link.download = "sorupilot-questions.csv";
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
   function show(view) {
-    for (const name of ["questions", "setup", "try", "plan"]) $(`view-${name}`).hidden = name !== view;
+    for (const name of ["questions", "analytics", "setup", "try", "plan"]) $(`view-${name}`).hidden = name !== view;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === view));
     if (view === "questions") loadQuestions();
+    if (view === "analytics") loadAnalytics();
   }
 
   // ---------------------------------------------------------------- actions
   function bind() {
+    $("analytics-days").onchange = loadAnalytics;
+    $("analytics-refresh").onclick = loadAnalytics;
+    $("analytics-export").onclick = (e) => busy(e.target, exportQuestions);
     document.querySelectorAll(".tab").forEach((tab) => { tab.onclick = () => show(tab.dataset.tab); });
 
     $("connect-form").onsubmit = (event) => {
