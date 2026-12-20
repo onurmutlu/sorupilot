@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import initdata, webauth, assistant, retrieval, intents
+from . import initdata, webauth, assistant, retrieval, intents, weekly
 from .config import Settings
 from .crypto import Vault
 from .llm import make_llm
@@ -286,6 +286,10 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
                        "answer_rate": round(answered / questions * 100, 1) if questions else 0},
             "daily": series,
         }
+
+    @app.get("/api/analytics/weekly")
+    async def weekly_report(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return weekly.report(store, owner(x_telegram_init_data, authorization), int(time.time()))
 
     @app.get("/api/analytics/intents")
     async def analytics_intents(days: int = 30, x_telegram_init_data: str | None = Header(None),
