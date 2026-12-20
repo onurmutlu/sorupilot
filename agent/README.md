@@ -125,3 +125,22 @@ python -m agent dashboard
 Open http://127.0.0.1:8765 in a local browser and sign in as `operator` with the temporary password printed in the terminal. Alternatively set a private `LEAD_DASHBOARD_PASSWORD` of at least 16 characters. Use `--port` to select another loopback port. The UI shows funnel counts, scored observations, draft actions, manual outcomes and suppression; JSON download exports the handoff contract. Import seller data through the existing CLI. No external assets or messages are loaded or sent.
 
 The Python standard-library server binds only to IPv4 loopback, rejects unexpected Host headers, checks HTTP Basic authentication and CSRF tokens, and escapes imported content. This is a local development console, not a production web server; never expose it with a tunnel or reverse proxy. The dashboard itself does not call AI or Telegram. Local HTTP tests exercise auth, cross-origin/CSRF rejection, escaping and draft approval. Total local tests: 26. The previous audit commit passed both GitHub workflows; latest CI remains to be checked.
+
+## Explicitly authorized read-only seller API audit
+
+The new `seller-audit` command is intentionally independent of the CRM and public synthetic pilot. Set these values locally using private secret storage (never share API credentials via chat or commit them):
+
+- `LEAD_TRENDYOL_SELLER_ID`
+- `LEAD_TRENDYOL_API_KEY`
+- `LEAD_TRENDYOL_API_SECRET`
+- `LEAD_TRENDYOL_INTEGRATOR` (defaults to SiyahKare)
+
+With permission from the owner of the exact seller account, run:
+
+```sh
+python -m agent seller-audit --days 7 --seller-authorized --allow-live
+```
+
+The command requires both flags, uses the official production seller Q&A filter endpoint, validates the 1–14 day date window, and reads pagination totals for WAITING_FOR_ANSWER and ANSWERED with size=1. It does not page through or store question text, answer text, names, or customer IDs. No retries; it stops on HTTP errors, redirects, or malformed status/count responses. Other statuses are excluded; the report is a filtered two-request observation, not an atomic snapshot or total of all customer questions. No automatic import, drafting, prospect contact or CRM mutation. Output contains the seller ID and aggregate business counts; treat it as private. No paid AI calls. Live credentials have not been tested; 34 local lead-agent tests passed using synthetic fixtures.
+
+References: https://developers.trendyol.com/reference/getquestionfilter and https://developers.trendyol.com/v2.0/docs/getting-customer-questions .
