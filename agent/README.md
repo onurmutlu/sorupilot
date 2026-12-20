@@ -53,4 +53,23 @@ python -m agent status 1 customer
 python -m agent status 1 do_not_contact
 ```
 
-Replace 1 with the actual store ID. Drafts are generated from a fixed Turkish template using imported evidence, not an AI provider. Approval never sends a message. Record `contacted` only after the operator has manually contacted the business; do not use it to simulate an outcome. New observations invalidate pending or approved drafts; opt-out removes the draft and prevents further state changes. Review may also use `reject`. CSV output escapes formula prefixes. Telegram, Claude and live discovery are not wired in this release.
+Replace 1 with the actual store ID. Drafts are generated from a fixed Turkish template using imported evidence, not an AI provider. Approval never sends a message. Record `contacted` only after the operator has manually contacted the business; do not use it to simulate an outcome. New observations invalidate pending or approved drafts; opt-out removes the draft and prevents further state changes. Review may also use `reject`. CSV output escapes formula prefixes. Live discovery is not wired. Optional AI and Telegram adapters are now available as described below.
+
+## Optional integrations (disabled until explicitly invoked)
+
+Set `LEAD_LLM_PROVIDER` to anthropic or openai, and set `LEAD_LLM_API_KEY` and `LEAD_LLM_MODEL` privately. No default model is assumed. Run:
+
+```sh
+python -m agent ai-draft 1 --allow-paid
+```
+
+This makes one provider request per invocation, with a maximum output of 600 tokens using the existing app provider. It sends only aggregate question counts and selects one of three predefined closing styles; factual claims remain deterministic. Not a free-form copywriter. No retries or scheduled paid calls. Check provider pricing before enabling.
+
+For a separate Telegram bot, set `LEAD_BOT_TOKEN` and `LEAD_ADMIN_ID` (private operator chat ID). Start the bot manually in Telegram first; do not reuse the existing seller bot.
+
+```sh
+python -m agent telegram-notify 1 --allow-live
+python -m agent telegram-poll --allow-live
+```
+
+Notify sends only to the configured operator. Poll processes one batch and persists the update offset. Use a single poller; callback access is restricted to the configured operator's private chat, and callbacks bind the draft revision. Neither action contacts prospects. No continuous scheduler is installed. Integration tests use mocked AI and local Telegram callback fixtures; no live credentials or API calls were used. Total lead-agent unit tests: 15.
