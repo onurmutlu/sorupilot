@@ -49,6 +49,8 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("init", "stats", "scan", "queue"):
         sub.add_parser(name)
+    sub.add_parser("daily").add_argument("--limit", type=int, default=15)
+    sub.add_parser("handoff")
     sub.add_parser("draft").add_argument("store_id", type=int)
     ai = sub.add_parser("ai-draft")
     ai.add_argument("store_id", type=int)
@@ -75,6 +77,14 @@ def main():
             from .discovery import import_snapshot
             imported, skipped = import_snapshot(db, args.path, score)
             print(f"Imported: {imported}, skipped: {skipped}")
+        elif args.command in ("daily","handoff"):
+            import json
+            from .pipeline import daily,handoff
+            try:
+                result = daily(db,args.limit) if args.command == "daily" else handoff(db)
+                print(json.dumps(result,ensure_ascii=False,indent=2))
+            except ValueError as exc:
+                parser.exit(2,str(exc)+"\n")
         elif args.command in ("ai-draft","telegram-notify","telegram-poll"):
             import asyncio
             try:
