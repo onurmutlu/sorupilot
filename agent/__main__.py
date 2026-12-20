@@ -50,6 +50,13 @@ def main():
     for name in ("init", "stats", "scan", "queue"):
         sub.add_parser(name)
     sub.add_parser("draft").add_argument("store_id", type=int)
+    ai = sub.add_parser("ai-draft")
+    ai.add_argument("store_id", type=int)
+    ai.add_argument("--allow-paid", action="store_true")
+    notify = sub.add_parser("telegram-notify")
+    notify.add_argument("store_id", type=int)
+    notify.add_argument("--allow-live", action="store_true")
+    sub.add_parser("telegram-poll").add_argument("--allow-live", action="store_true")
     review = sub.add_parser("review")
     review.add_argument("store_id", type=int)
     review.add_argument("action", choices=["approve","reject"])
@@ -68,6 +75,18 @@ def main():
             from .discovery import import_snapshot
             imported, skipped = import_snapshot(db, args.path, score)
             print(f"Imported: {imported}, skipped: {skipped}")
+        elif args.command in ("ai-draft","telegram-notify","telegram-poll"):
+            import asyncio
+            try:
+                if args.command == "ai-draft":
+                    from .providers import run_ai
+                    print(asyncio.run(run_ai(db,args.store_id,args.allow_paid)))
+                else:
+                    from .operator import telegram
+                    mode = "notify" if args.command == "telegram-notify" else "poll"
+                    print(asyncio.run(telegram(db,mode,getattr(args,"store_id",None),args.allow_live)))
+            except ValueError as exc:
+                parser.exit(2,str(exc)+"\n")
         elif args.command in ("draft","review","status","queue"):
             from . import crm
             try:
