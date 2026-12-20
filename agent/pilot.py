@@ -107,7 +107,7 @@ a{{color:#83d7bd}}p{{line-height:1.55}}footer{{margin-top:24px}}
 <article><small>Engellenen</small><strong>{data["suppression_count"]}</strong></article></div>
 <div class="columns"><section><h2>Mağaza fırsatları</h2><p class="muted">Skor: yanıtsız soru oranı ve mevcut gecikme verileri. Satış olasılığı değildir.</p><div class="stack">{rows}</div></section>
 <section><h2>Mesaj taslakları</h2><p class="muted">Yerel şablondan oluşturulur. Onay hiçbir mesaj göndermez.</p><div class="stack">{drafts or "<p>Bekleyen veya onaylı taslak bulunmuyor.</p>"}</div></section></div>
-<footer><a href="/v1/demo?scenario={scenario}">Bu senaryonun JSON çıktısı</a><p class="muted">Dış API çağrısı: 0 · CRM verisi yazılmadı.</p></footer></main></body></html>"""
+<footer><a href="/report">Örnek müşteri raporu</a> · <a href="/v1/demo?scenario={scenario}">Bu senaryonun JSON çıktısı</a><p class="muted">Dış API çağrısı: 0 · CRM verisi yazılmadı.</p></footer></main></body></html>"""
 
 
 def server(port):
@@ -123,6 +123,9 @@ def server(port):
                 status,kind,body=200,"application/json",json.dumps({"status":"ok","synthetic_only":True})
             elif path=="/v1/demo":
                 status,kind,body=200,"application/json",json.dumps(demo(scenario),ensure_ascii=False)
+            elif path=="/report":
+                from .seller_report import report,sample
+                status,kind,body=200,"text/html; charset=utf-8",report(sample())
             elif path=="/":
                 status,kind,body=200,"text/html; charset=utf-8",page(demo(scenario))
             else:
