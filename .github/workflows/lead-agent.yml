@@ -1,0 +1,15 @@
+name: Lead Agent Tests
+on:
+  push:
+    paths: ['agent/**', 'tests/test_lead*.py', '.github/workflows/lead-agent.yml']
+  pull_request:
+    paths: ['agent/**', 'tests/test_lead*.py', '.github/workflows/lead-agent.yml']
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline unit tests
+        run: python3 -m unittest discover -s tests -p 'test_lead*.py' -v
