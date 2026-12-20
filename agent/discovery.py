@@ -1,6 +1,7 @@
 """Import operator-verified, aggregate store observations without customer PII."""
 import json
 import math
+import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 
@@ -12,6 +13,13 @@ def shop_url(raw):
             ("www.trendyol.com", "trendyol.com") or not p.path.startswith("/magaza/")):
         raise ValueError("Expected HTTPS Trendyol store URL")
     return urlunsplit(("https", "www.trendyol.com", p.path.rstrip("/"), "", ""))
+
+
+def store_identity(url):
+    # Known store URLs can carry a stable numeric merchant suffix.
+    # Do not guess identities for other URL patterns.
+    match = re.fullmatch(r"/magaza/[^/]+-m-(\d+)", urlsplit(url).path, re.I)
+    return ("merchant", int(match.group(1))) if match else ("url", url)
 
 
 def number(value, field):
@@ -26,17 +34,31 @@ def import_snapshot(db, path, score):
     """Replace store metrics with a newer verified snapshot; never change CRM status."""
     with open(path, encoding="utf-8") as f:
         rows = json.load(f)
+    return import_rows(db, rows, score)
+
+
+def import_rows(db, rows, score, source="operator_snapshot"):
     if not isinstance(rows, list) or len(rows) > 300:
         raise ValueError("Expected a list of at most 300 store observations")
     imported = skipped = 0
     seen = set()
     with db:
         db.execute("BEGIN IMMEDIATE")
+        identities = {}
+        for store_id, stored_url in db.execute("SELECT id,store_url FROM stores"):
+            identities.setdefault(store_identity(stored_url), []).append((store_id,stored_url))
         for row in rows:
             url = shop_url(row["store_url"])
-            if url in seen:
-                raise ValueError("Duplicate store URL in snapshot")
-            seen.add(url)
+            identity = store_identity(url)
+            if identity in seen:
+                raise ValueError("Duplicate store identity in snapshot")
+            seen.add(identity)
+            aliases = identities.get(identity, [])
+            if len(aliases) > 1:
+                raise ValueError("Ambiguous existing merchant identity; resolve duplicates manually")
+            if aliases:
+                url = aliases[0][1]  # preserve existing CRM ID and opt-out records
+
             name = row["name"].strip()
             category = row.get("category", "").strip()
             if not name or len(name) > 200 or len(category) > 100:
@@ -75,7 +97,7 @@ def import_snapshot(db, path, score):
                            (current[0], json.dumps({"observed_at": observed})))
             db.execute("""INSERT INTO events(store_id,type,payload)
                        SELECT id,'snapshot_imported',? FROM stores WHERE store_url=?""",
-                       (json.dumps({"observed_at": observed, "total_questions": total,
+                       (json.dumps({"source":source,"observed_at": observed, "total_questions": total,
                                     "unanswered_count": unanswered}),url))
             imported += 1
     return imported, skipped
