@@ -311,15 +311,16 @@ class SoruPilot:
             return
         now = int(time.time())
         # renewals carry the new end date; fall back to one month on top of what is left
-        until = int(payment.get("subscription_expiration_date") or 0) or max(now, store["paid_until"]) + MONTH
+        expiration = payment.get("subscription_expiration_date") or 0
+        if type(expiration) is not int or expiration < 0:
+            log.warning("Geçersiz abonelik bitiş tarihi")
+            return
         renewal = payment.get("is_recurring") and not payment.get("is_first_recurring")
         earlier = None if renewal else self.store.active_subscription(owner_id, now)
-        if not self.store.add_payment(charge_id, owner_id, int(payment.get("total_amount", 0)),
-                                      payment.get("currency", ""), bool(payment.get("is_recurring")), until):
-            return  # already handled
-        # `active` is left as the seller set it: a paused store stays paused after a payment, and an
-        # expired store resumes on its own because polling only checks the trial/paid dates
-        self.store.update_store(owner_id, paid_until=max(until, store["paid_until"]), expiry_notified=0)
+        until = self.store.activate_payment(charge_id, owner_id, amount, "XTR",
+                                            bool(payment.get("is_recurring")), expiration, now, MONTH)
+        if until is None:
+            return  # already handled or account missing
         if earlier and earlier["charge_id"] != charge_id:
             # pre-checkout normally stops this; it can still slip through near the end of a period
             await self._tell_admins(f"⚠️ Çift abonelik: {store['owner_name'] or owner_id} (id {owner_id}) "
