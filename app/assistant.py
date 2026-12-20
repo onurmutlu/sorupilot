@@ -133,3 +133,10 @@ def check(draft: Draft) -> Draft:
         confident = False
         notes.append("Kontrol et: cevapta " + ", ".join(problems) + " var (Trendyol kuralı)")
     return Draft(answer, confident, " · ".join(notes)[:300])
+
+
+def requires_manual_review(question: str) -> bool:
+    """Conservative deterministic guard, independent of model confidence."""
+    import unicodedata
+    text = unicodedata.normalize("NFKC", question).replace("İ", "i").replace("I", "ı").lower()
+    return bool(re.search(r"\b(?:iade|şikayet|şikâyet|kırık|bozuk|hasar|avukat|mahkeme|alerji|zehir|iptal|dolandır)\w*", text))
