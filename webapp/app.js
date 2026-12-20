@@ -271,7 +271,20 @@
             await api(`/api/questions/${q.id}/send`, { method: "POST", body: JSON.stringify({ text: area.value }) });
             toast("Gönderildi. Trendyol yayın onayı bekleniyor."); loadQuestions();
           });
-          actions.replaceWith(area, save);
+          const templates = el("select");
+          const first = el("option", "", "Hazır cevap seç…"); first.value = ""; templates.append(first);
+          api("/api/templates").then(rows => {
+            rows.forEach((r, i) => { const option = el("option", "", r.title); option.value = String(i + 1); templates.append(option); });
+            templates.onchange = () => { if (templates.value) area.value = rows[Number(templates.value) - 1].answer; };
+          }).catch(err => toast(err.message));
+          const remember = el("button", "ghost", "Şablon olarak kaydet");
+          remember.onclick = () => busy(remember, async () => {
+            const title = window.prompt("Şablon adı");
+            if (!title) return;
+            await api("/api/templates", {method: "PUT", body: JSON.stringify({title, answer: area.value})});
+            toast("Şablon kaydedildi.");
+          });
+          actions.replaceWith(templates, area, remember, save);
           area.focus();
         };
         const skip = el("button", "", "Atla");
