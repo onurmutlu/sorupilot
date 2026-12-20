@@ -211,6 +211,26 @@ class Store:
                          "paid_until, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                          (charge_id, owner_id, amount, currency, int(recurring), paid_until, int(time.time()))) > 0
 
+    def activate_payment(self, charge_id: str, owner_id: int, amount: int, currency: str,
+                         recurring: bool, expiration: int, now: int, period: int) -> int | None:
+        """Atomically record a charge and extend access; duplicate charges do nothing."""
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                store = self._db.execute("SELECT paid_until FROM stores WHERE owner_id = ?", (owner_id,)).fetchone()
+                if store is None or self._db.execute("SELECT 1 FROM payments WHERE charge_id = ?", (charge_id,)).fetchone():
+                    self._db.execute("ROLLBACK")
+                    return None
+                until = expiration or max(now, store["paid_until"]) + period
+                self._db.execute("INSERT INTO payments (charge_id, owner_id, amount, currency, recurring, paid_until, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                 (charge_id, owner_id, amount, currency, int(recurring), until, now))
+                self._db.execute("UPDATE stores SET paid_until = MAX(paid_until, ?), expiry_notified = 0 WHERE owner_id = ?", (until, owner_id))
+                self._db.execute("COMMIT")
+                return until
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+
     def payment(self, charge_id: str) -> dict | None:
         return self._one("SELECT * FROM payments WHERE charge_id = ?", (charge_id,))
 
