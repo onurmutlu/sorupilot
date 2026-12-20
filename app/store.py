@@ -196,6 +196,17 @@ class Store:
                          (owner_id, since))
         return {r["counted_status"]: r["n"] for r in rows}
 
+    def daily_stats(self, owner_id: int, since: int, until: int) -> list[dict]:
+        """Daily question and answer counts for one tenant only."""
+        return self._all(
+            "SELECT date(created_at, 'unixepoch') AS day, COUNT(*) AS questions, "
+            "SUM(CASE WHEN status IN ('answered', 'auto_answered') THEN 1 ELSE 0 END) AS answered, "
+            "SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, "
+            "SUM(CASE WHEN status IN ('error', 'failed') THEN 1 ELSE 0 END) AS failed "
+            "FROM questions WHERE owner_id = ? AND created_at >= ? AND created_at < ? "
+            "GROUP BY date(created_at, 'unixepoch') ORDER BY day",
+            (owner_id, since, until))
+
     def prune(self, before: int) -> int:
         """Delete questions older than `before`, whatever their status (privacy policy: at most 12 months).
 
