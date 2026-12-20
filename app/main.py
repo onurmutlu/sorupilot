@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import initdata, webauth
+from . import initdata, webauth, assistant
 from .config import Settings
 from .crypto import Vault
 from .llm import make_llm
@@ -40,6 +40,11 @@ class StoreSettings(BaseModel):
     rules: str = Field("", max_length=4000)
     tone: str = Field("", max_length=300)
     signature: str = Field("", max_length=100)
+
+
+class ReplyTemplate(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    answer: str = Field(min_length=10, max_length=2000)
 
 
 class Toggle(BaseModel):
@@ -203,6 +208,29 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
         view = service.view(owner_id)
         view["new_questions"] = new
         return view
+
+    @app.get("/api/templates")
+    async def templates(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return store.reply_templates(owner(x_telegram_init_data, authorization))
+
+    @app.put("/api/templates")
+    async def save_template(body: ReplyTemplate, x_telegram_init_data: str | None = Header(None),
+                            authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        title, answer = body.title.strip(), body.answer.strip()
+        if not title or len(answer) < 10 or assistant.policy_problems(answer):
+            raise HTTPException(400, "Şablon boş, kısa veya platform kurallarına aykırı.")
+        if not store.save_reply_template(owner_id, title, answer):
+            raise HTTPException(409, "En fazla 100 şablon saklanabilir.")
+        return store.reply_templates(owner_id)
+
+    @app.delete("/api/templates")
+    async def delete_template(title: str, x_telegram_init_data: str | None = Header(None),
+                              authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        if not store.delete_reply_template(owner_id, title):
+            raise HTTPException(404, "Şablon bulunamadı.")
+        return store.reply_templates(owner_id)
 
     @app.get("/api/analytics")
     async def analytics(days: int = 30, x_telegram_init_data: str | None = Header(None),
