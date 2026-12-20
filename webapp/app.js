@@ -317,8 +317,8 @@
     summary.textContent = "Yükleniyor…";
     daily.replaceChildren(); products.replaceChildren();
     try {
-      const [data, productData, intentData] = await Promise.all([
-        api("/api/analytics?days=" + days), api("/api/analytics/products?days=" + days), api("/api/analytics/intents?days=" + days)
+      const [data, productData, intentData, weekly] = await Promise.all([
+        api("/api/analytics?days=" + days), api("/api/analytics/products?days=" + days), api("/api/analytics/intents?days=" + days), api("/api/analytics/weekly")
       ]);
       if (request !== analyticsRequest) return;
       summary.replaceChildren();
@@ -329,6 +329,10 @@
         row.append(el("span", "", label), el("b", "", String(value)));
         summary.append(row);
       }
+      summary.append(el("h3", "", "Haftalık performans"));
+      summary.append(el("p", "", "Son 7 gün: " + weekly.current.questions + " soru · Önceki 7 gün: " + weekly.previous.questions));
+      summary.append(el("p", "", "Soru farkı: " + weekly.question_delta + " · Cevap oranı: %" + weekly.answer_rate));
+      summary.append(el("p", "muted small", weekly.note));
       summary.append(el("h3", "", "Müşteri talep kategorileri"));
       const labels = {shipping:"Kargo", returns:"İade", size:"Beden", stock:"Stok", price:"Fiyat", warranty:"Garanti", product:"Ürün", other:"Diğer"};
       for (const [key, count] of Object.entries(intentData.counts).sort((a,b) => b[1]-a[1])) {
