@@ -56,6 +56,15 @@ CREATE TABLE IF NOT EXISTS payments (
     refunded        INTEGER NOT NULL DEFAULT 0,
     created_at      INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ai_usage (
+    owner_id INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_usage_owner_time ON ai_usage(owner_id, created_at);
 CREATE TABLE IF NOT EXISTS knowledge_entries (
     owner_id INTEGER NOT NULL,
     title TEXT NOT NULL,
@@ -147,6 +156,12 @@ class Store:
 
     def seller_taken(self, seller_id: str, owner_id: int) -> bool:
         return self._one("SELECT 1 FROM stores WHERE seller_id = ? AND owner_id != ?", (seller_id, owner_id)) is not None
+
+    def record_ai_usage(self, owner_id, provider, model, input_tokens, output_tokens):
+        self._run("INSERT INTO ai_usage VALUES (?, ?, ?, ?, ?, ?)", (owner_id, provider, model, input_tokens, output_tokens, int(time.time())))
+
+    def ai_usage(self, owner_id, since):
+        return self._all("SELECT provider, model, COUNT(*) AS calls, COUNT(CASE WHEN input_tokens IS NOT NULL AND output_tokens IS NOT NULL THEN 1 END) AS measured_calls, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens FROM ai_usage WHERE owner_id=? AND created_at>=? GROUP BY provider, model", (owner_id, since))
 
     def knowledge_entries(self, owner_id: int) -> list[dict]:
         return self._all("SELECT title, facts FROM knowledge_entries WHERE owner_id = ? ORDER BY title", (owner_id,))
