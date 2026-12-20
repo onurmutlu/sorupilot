@@ -196,6 +196,17 @@ class Store:
                          (owner_id, since))
         return {r["counted_status"]: r["n"] for r in rows}
 
+    def product_stats(self, owner_id: int, since: int, limit: int = 20) -> list[dict]:
+        """Product-level question volume and outcomes, scoped to one seller."""
+        return self._all(
+            "SELECT COALESCE(NULLIF(product_name, ''), 'Ürün belirtilmemiş') AS product, "
+            "COUNT(*) AS questions, "
+            "SUM(CASE WHEN status IN ('answered', 'auto_answered') THEN 1 ELSE 0 END) AS answered, "
+            "SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending "
+            "FROM questions WHERE owner_id = ? AND created_at >= ? "
+            "GROUP BY COALESCE(NULLIF(product_name, ''), 'Ürün belirtilmemiş') "
+            "ORDER BY questions DESC LIMIT ?", (owner_id, since, limit))
+
     def daily_stats(self, owner_id: int, since: int, until: int) -> list[dict]:
         """Daily question and answer counts for one tenant only."""
         return self._all(
