@@ -317,8 +317,8 @@
     summary.textContent = "Yükleniyor…";
     daily.replaceChildren(); products.replaceChildren();
     try {
-      const [data, productData, intentData, weekly] = await Promise.all([
-        api("/api/analytics?days=" + days), api("/api/analytics/products?days=" + days), api("/api/analytics/intents?days=" + days), api("/api/analytics/weekly")
+      const [data, productData, intentData, weekly, usage] = await Promise.all([
+        api("/api/analytics?days=" + days), api("/api/analytics/products?days=" + days), api("/api/analytics/intents?days=" + days), api("/api/analytics/weekly"), api("/api/analytics/ai-usage?days=" + days)
       ]);
       if (request !== analyticsRequest) return;
       summary.replaceChildren();
@@ -329,6 +329,13 @@
         row.append(el("span", "", label), el("b", "", String(value)));
         summary.append(row);
       }
+      summary.append(el("h3", "", "AI kullanımı"));
+      for (const model of usage.models) {
+        summary.append(el("p", "", model.provider + " / " + model.model + ": " + model.calls + " çağrı · " + (model.input_tokens ?? "—") + " giriş / " + (model.output_tokens ?? "—") + " çıkış token"));
+        if (model.measured_calls !== model.calls) summary.append(el("p", "muted small", "Bazı çağrılarda token bilgisi eksik."));
+      }
+      if (!usage.models.length) summary.append(el("p", "muted small", "Ölçülmüş kullanım yok."));
+      summary.append(el("p", "muted small", "USD maliyeti henüz hesaplanmıyor."));
       summary.append(el("h3", "", "Haftalık performans"));
       summary.append(el("p", "", "Son 7 gün: " + weekly.current.questions + " soru · Önceki 7 gün: " + weekly.previous.questions));
       summary.append(el("p", "", "Soru farkı: " + weekly.question_delta + " · Cevap oranı: %" + weekly.answer_rate));
