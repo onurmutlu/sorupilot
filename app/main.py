@@ -287,6 +287,12 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
             "daily": series,
         }
 
+    @app.get("/api/analytics/ai-usage")
+    async def ai_usage(days: int = 30, x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        if days not in (7, 14, 30, 90):
+            raise HTTPException(400, "Geçersiz dönem.")
+        return {"period_days": days, "models": store.ai_usage(owner(x_telegram_init_data, authorization), int(time.time()) - days * 86400), "cost_usd": None}
+
     @app.get("/api/analytics/weekly")
     async def weekly_report(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
         return weekly.report(store, owner(x_telegram_init_data, authorization), int(time.time()))
