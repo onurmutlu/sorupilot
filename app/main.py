@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import initdata, webauth, assistant, retrieval, intents, weekly
+from . import initdata, webauth, assistant, retrieval, intents, weekly, costs
 from .config import Settings
 from .crypto import Vault
 from .llm import make_llm
@@ -310,7 +310,8 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
     async def ai_usage(days: int = 30, x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
         if days not in (7, 14, 30, 90):
             raise HTTPException(400, "Geçersiz dönem.")
-        return {"period_days": days, "models": store.ai_usage(owner(x_telegram_init_data, authorization), int(time.time()) - days * 86400), "cost_usd": None}
+        rows = store.ai_usage(owner(x_telegram_init_data, authorization), int(time.time()) - days * 86400)
+        return {"period_days": days, "models": rows, "cost_usd": costs.estimate(rows, settings.ai_pricing_json) if rows else None, "cost_is_estimate": True}
 
     @app.get("/api/analytics/weekly")
     async def weekly_report(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
