@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import initdata, webauth, assistant
+from . import initdata, webauth, assistant, retrieval
 from .config import Settings
 from .crypto import Vault
 from .llm import make_llm
@@ -208,6 +208,15 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
         view = service.view(owner_id)
         view["new_questions"] = new
         return view
+
+    @app.get("/api/templates/suggest")
+    async def suggest_templates(question_id: int, x_telegram_init_data: str | None = Header(None),
+                                authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        question = store.question(owner_id, question_id)
+        if not question:
+            raise HTTPException(404, "Soru bulunamadı.")
+        return retrieval.suggest(question["text"], store.reply_templates(owner_id))
 
     @app.get("/api/templates")
     async def templates(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
