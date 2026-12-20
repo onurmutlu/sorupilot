@@ -59,6 +59,10 @@ async def run(days, seller_authorized=False, allow_live=False):
     integrator=os.getenv("LEAD_TRENDYOL_INTEGRATOR","SiyahKare")
     if not key or not secret or not re.fullmatch(r"[A-Za-z0-9]{1,30}",integrator):
         raise AuditError("Configure seller ID, API key, secret and integrator privately")
+    if not re.fullmatch(r"[0-9]{1,20}",seller_id) or int(seller_id)<=0:
+        raise AuditError("Invalid seller ID")
+    if type(days) is not int or not 1<=days<=14:
+        raise AuditError("Allowed date window: 1–14 days")
     import httpx
     async with httpx.AsyncClient(timeout=15,follow_redirects=False,trust_env=False,
                                 auth=httpx.BasicAuth(key,secret),
