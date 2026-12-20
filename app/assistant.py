@@ -109,7 +109,9 @@ def parse(raw: str) -> Draft:
             data = None
     if not isinstance(data, dict):
         return Draft("", False, "Yapay zekâ geçerli bir cevap üretemedi, elle yazman gerekiyor.")
-    answer = re.sub(r"\s+", " ", str(data.get("answer") or "")).strip()
+    if not isinstance(data.get("answer"), str):
+        return Draft("", False, "Yapay zekâ geçersiz cevap türü üretti, elle yazman gerekiyor.")
+    answer = re.sub(r"\s+", " ", data["answer"]).strip()
     confident = data.get("confident") is True
     note = str(data.get("note") or "").strip()[:300]
     return check(Draft(answer, confident, note))
@@ -120,6 +122,9 @@ def check(draft: Draft) -> Draft:
     notes = [draft.note] if draft.note else []
     confident = draft.confident
     answer = draft.answer[:MAX_ANSWER]
+    if len(draft.answer) > MAX_ANSWER:
+        confident = False
+        notes.append(f"Cevap {MAX_ANSWER} karakterden uzun; kısaltıldı")
     if len(answer) < MIN_ANSWER:
         confident = False
         notes.append(f"Cevap {MIN_ANSWER} karakterden kısa")
