@@ -67,6 +67,10 @@ def main():
     status.add_argument("store_id", type=int)
     status.add_argument("target", choices=STATUSES)
     sub.add_parser("import").add_argument("path")
+    seller_report=sub.add_parser("seller-report")
+    report_source=seller_report.add_mutually_exclusive_group(required=True)
+    report_source.add_argument("--demo",action="store_true")
+    report_source.add_argument("--input")
     seller_audit=sub.add_parser("seller-audit")
     seller_audit.add_argument("--days",type=int,default=7)
     seller_audit.add_argument("--seller-authorized",action="store_true")
@@ -78,6 +82,13 @@ def main():
     args = parser.parse_args()
     if args.command == "scan":
         parser.exit(2, "Disabled: live adapters are not implemented or authorized.\n")
+    if args.command == "seller-report":
+        from .seller_report import report, sample, from_file
+        try:
+            print(report(sample()) if args.demo else from_file(args.input))
+        except (OSError, ValueError, TypeError, KeyError):
+            parser.exit(2,"Invalid audit report input\n")
+        return
     if args.command == "seller-audit":
         import asyncio,json
         from .seller_audit import run,AuditError
