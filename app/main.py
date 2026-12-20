@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import csv
+import io
 import hmac
 import html
 import logging
@@ -10,7 +12,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -221,6 +223,24 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
                        "answer_rate": round(answered / questions * 100, 1) if questions else 0},
             "daily": series,
         }
+
+    @app.get("/api/questions/export.csv")
+    async def export_questions(x_telegram_init_data: str | None = Header(None),
+                               authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        rows = store.recent_questions(owner_id, 5000)
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["id", "created_at", "product", "question", "draft", "final_answer", "status", "note"])
+        def safe_cell(value):
+            value = str(value or "")
+            return "'" + value if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else value
+        for row in rows:
+            writer.writerow([safe_cell(row[k]) for k in
+                             ("id", "created_at", "product_name", "text", "draft", "final_answer", "status", "note")])
+        return Response("\\ufeff" + output.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="sorupilot-questions.csv"',
+                                 "Cache-Control": "no-store"})
 
     @app.get("/api/questions")
     async def questions(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
