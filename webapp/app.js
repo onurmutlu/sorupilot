@@ -368,15 +368,53 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
+  async function loadKnowledge() {
+    const list = $("knowledge-list");
+    try {
+      const rows = await api("/api/knowledge");
+      list.replaceChildren();
+      if (!rows.length) list.append(el("p", "muted", "Henüz bilgi kaydı yok."));
+      for (const row of rows) {
+        const card = el("div", "card");
+        const edit = el("button", "ghost", "Düzenle");
+        edit.onclick = () => {
+          const form = $("knowledge-form");
+          form.elements.title.value = row.title;
+          form.elements.facts.value = row.facts;
+          form.elements.title.focus();
+        };
+        const remove = el("button", "ghost danger", "Sil");
+        remove.onclick = () => busy(remove, async () => {
+          if (!window.confirm("Bilgi kaydı silinsin mi?")) return;
+          await api("/api/knowledge?title=" + encodeURIComponent(row.title), {method:"DELETE"});
+          await loadKnowledge();
+        });
+        card.append(el("h3", "", row.title), el("p", "", row.facts), edit, remove);
+        list.append(card);
+      }
+    } catch (err) { list.textContent = err.message; }
+  }
+
   function show(view) {
-    for (const name of ["questions", "analytics", "setup", "try", "plan"]) $(`view-${name}`).hidden = name !== view;
+    for (const name of ["questions", "analytics", "knowledge", "setup", "try", "plan"]) $(`view-${name}`).hidden = name !== view;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === view));
     if (view === "questions") loadQuestions();
     if (view === "analytics") loadAnalytics();
+    if (view === "knowledge") loadKnowledge();
   }
 
   // ---------------------------------------------------------------- actions
   function bind() {
+    $("knowledge-form").onsubmit = event => {
+      event.preventDefault();
+      const form = event.target;
+      busy(form.querySelector("button[type=submit]"), async () => {
+        await api("/api/knowledge", {method:"PUT", body:JSON.stringify({title:form.elements.title.value, facts:form.elements.facts.value})});
+        form.reset();
+        await loadKnowledge();
+        toast("Bilgi kaydedildi.");
+      });
+    };
     $("analytics-days").onchange = loadAnalytics;
     $("analytics-refresh").onclick = loadAnalytics;
     $("analytics-export").onclick = (e) => busy(e.target, exportQuestions);
