@@ -287,6 +287,13 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
             "daily": series,
         }
 
+    @app.get("/api/admin/metrics")
+    async def admin_metrics(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        user_id = owner(x_telegram_init_data, authorization)
+        if user_id not in settings.admin_ids:
+            raise HTTPException(403, "Yetkisiz erişim.")
+        return JSONResponse(store.admin_metrics(int(time.time())), headers={"Cache-Control": "no-store"})
+
     @app.get("/api/billing")
     async def billing(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
         owner_id = owner(x_telegram_init_data, authorization)
