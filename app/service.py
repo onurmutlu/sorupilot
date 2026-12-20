@@ -164,6 +164,8 @@ class SoruPilot:
             except Exception:
                 log.exception("AI kullanım kaydı yazılamadı")
         draft = assistant.parse(raw)
+        if draft.confident and assistant.requires_manual_review(question["text"]):
+            return Draft(draft.answer, False, "Riskli müşteri konusu; satıcı onayı gerekli.")
         if knowledge and draft.confident:
             return Draft(draft.answer, False, "Bilgi bankası kullanıldı; satıcı onayı gerekli.")
         if product is None and draft.confident:
