@@ -224,6 +224,15 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
             "daily": series,
         }
 
+    @app.get("/api/analytics/products")
+    async def analytics_products(days: int = 30, x_telegram_init_data: str | None = Header(None),
+                                 authorization: str | None = Header(None)):
+        if days not in (7, 14, 30, 90):
+            raise HTTPException(400, "Gün aralığı 7, 14, 30 veya 90 olmalı.")
+        owner_id = owner(x_telegram_init_data, authorization)
+        since = int(time.time()) - days * 86400
+        return {"period_days": days, "products": store.product_stats(owner_id, since, 20)}
+
     @app.get("/api/questions/export.csv")
     async def export_questions(x_telegram_init_data: str | None = Header(None),
                                authorization: str | None = Header(None)):
