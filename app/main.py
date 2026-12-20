@@ -179,7 +179,8 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
 
     @app.get("/api/me")
     async def me(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
-        return service.view(owner(x_telegram_init_data, authorization))
+        user_id = owner(x_telegram_init_data, authorization)
+        return {**service.view(user_id), "is_admin": user_id in settings.admin_ids}
 
     @app.post("/api/connect")
     async def connect(body: Connect, x_telegram_init_data: str | None = Header(None),
