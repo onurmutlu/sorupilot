@@ -23,29 +23,33 @@ CTA = {
 def draft(db, store_id, tone="demo", expected_observed=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
-        row = db.execute("""SELECT status,total_questions,unanswered_count,last_scanned_at
-                          FROM stores WHERE id=?""", (store_id,)).fetchone()
-        if not row or row[0] != "new" or row[1] < 5 or not row[3]:
-            raise ValueError("Only new stores with at least five observed questions are eligible")
-        _, total, unanswered, observed = row
-        if expected_observed is not None and expected_observed != observed:
-            raise ValueError("Observation changed; generate a fresh draft")
-        if tone not in CTA:
-            raise ValueError("Unknown draft style")
-        message = (
-            f"Merhaba, {observed[:10]} tarihli mağaza incelememizde "
-            f"{total} sorunun {unanswered} tanesinin gözlem anında yanıtsız olduğunu kaydettik. "
-            "SoruPilot, müşteri sorularına yanıt taslağı hazırlayıp satıcı onayına sunar. "
-            + CTA[tone]
-        )
-        db.execute("""INSERT INTO drafts(store_id,message_text) VALUES(?,?)
-                    ON CONFLICT(store_id) DO UPDATE SET message_text=excluded.message_text,
-                    created_at=CURRENT_TIMESTAMP,reviewed_at=NULL,review_action=NULL,
-                    evidence_id=NULL,sample_answer=NULL""", (store_id, message))
-        db.execute("UPDATE stores SET status='drafted' WHERE id=?", (store_id,))
-        event(db, store_id, "draft_created", {"observed_at": observed, "style": tone})
-    return message
+        return _draft(db, store_id, tone, expected_observed)
 
+
+def _draft(db, store_id, tone="demo", expected_observed=None):
+    """Caller holds a write transaction."""
+    row = db.execute("""SELECT status,total_questions,unanswered_count,last_scanned_at
+                      FROM stores WHERE id=?""", (store_id,)).fetchone()
+    if not row or row[0] != "new" or row[1] < 5 or not row[3]:
+        raise ValueError("Only new stores with at least five observed questions are eligible")
+    _, total, unanswered, observed = row
+    if expected_observed is not None and expected_observed != observed:
+        raise ValueError("Observation changed; generate a fresh draft")
+    if tone not in CTA:
+        raise ValueError("Unknown draft style")
+    message = (
+        f"Merhaba, {observed[:10]} tarihli mağaza incelememizde "
+        f"{total} sorunun {unanswered} tanesinin gözlem anında yanıtsız olduğunu kaydettik. "
+        "SoruPilot, müşteri sorularına yanıt taslağı hazırlayıp satıcı onayına sunar. "
+        + CTA[tone]
+    )
+    db.execute("""INSERT INTO drafts(store_id,message_text) VALUES(?,?)
+                ON CONFLICT(store_id) DO UPDATE SET message_text=excluded.message_text,
+                created_at=CURRENT_TIMESTAMP,reviewed_at=NULL,review_action=NULL,
+                evidence_id=NULL,sample_answer=NULL""", (store_id, message))
+    db.execute("UPDATE stores SET status='drafted' WHERE id=?", (store_id,))
+    event(db, store_id, "draft_created", {"observed_at": observed, "style": tone})
+    return message
 
 def review(db, store_id, action, revision=None):
     if action not in {"approve", "reject"}:
