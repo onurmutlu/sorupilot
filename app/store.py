@@ -165,11 +165,14 @@ class Store:
         return self._run("UPDATE questions SET status = ?, updated_at = ? WHERE owner_id = ? AND id = ? "
                          "AND status = 'pending'", (new_status, int(time.time()), owner_id, question_id)) > 0
 
-    def submitted_questions(self, owner_id: int, seller_id: str, limit: int) -> list[dict]:
+    def submitted_questions(self, owner_id: int, seller_id: str, limit: int,
+                            question_id: int | None = None) -> list[dict]:
+        restrict = " AND id = ?" if question_id is not None else ""
+        params = (owner_id, seller_id, question_id, limit) if restrict else (owner_id, seller_id, limit)
         return self._all(
             "SELECT * FROM questions WHERE owner_id = ? AND submission_seller_id = ? "
-            "AND status IN ('submitted', 'submitted_auto') ORDER BY publication_checked_at, id LIMIT ?",
-            (owner_id, seller_id, limit))
+            "AND status IN ('submitted', 'submitted_auto')" + restrict + " ORDER BY publication_checked_at, id LIMIT ?",
+            params)
 
     def reconcile_submission(self, q: dict, **fields) -> bool:
         fields["updated_at"] = int(time.time())

@@ -211,7 +211,7 @@
       status.append(cell);
     }
     const alerts = [];
-    if (state.approval_required) alerts.push("Trendyol test ortamı · Her cevap satıcı onayı gerektirir.");
+    if (state.approval_required) alerts.push("Trendyol test ortamı · Yalnızca seçili soru işlenir · Satıcı onayı zorunlu.");
     if (!state.connected) alerts.push("Başlamak için Mağaza sekmesinden Trendyol bağlantısını yap.");
     if (state.connected && !state.chat_ready) alerts.push("Onay mesajlarını alabilmek için botla sohbette /start yaz.");
     if (state.last_error) alerts.push(state.last_error);

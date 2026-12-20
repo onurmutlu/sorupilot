@@ -204,7 +204,13 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
 
     @app.get("/api/questions")
     async def questions(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
-        rows = store.recent_questions(owner(x_telegram_init_data, authorization))
+        owner_id = owner(x_telegram_init_data, authorization)
+        stage_id = service.stage_question_id
+        if stage_id is None:
+            rows = store.recent_questions(owner_id)
+        else:
+            row = store.question(owner_id, stage_id)
+            rows = [row] if row else []
         keys = ("id", "text", "product_name", "web_url", "draft", "confident", "note", "status", "final_answer",
                 "error", "created_at")
         return [{**{k: r[k] for k in keys},

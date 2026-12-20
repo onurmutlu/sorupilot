@@ -65,7 +65,7 @@ class FakeTrendyol:
         self.publication_failure = None
         self.creds = []
         self.seller_id = "777"
-        self.history, self.windows = [], []
+        self.history, self.windows, self.detail_calls = [], [], []
 
     def __call__(self, seller_id, api_key, api_secret):
         self.creds.append((seller_id, api_key, api_secret))
@@ -99,6 +99,15 @@ class FakeTrendyol:
             raise self.answer_fail
         self.answers.append((qid, text))
         return str(10_000 + len(self.answers))
+
+    async def question_by_id(self, qid):
+        self.detail_calls.append(qid)
+        if self.fail_with:
+            raise self.fail_with
+        for q in self.questions:
+            if q["id"] == qid:
+                return q
+        raise TrendyolError(404, "Soru bulunamadı.")
 
     async def question_status(self, qid):
         self.status_checks.append(qid)

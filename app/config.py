@@ -32,6 +32,13 @@ def _check_trendyol_target(environment: str, base_url: str) -> None:
         raise ConfigError("Stage yalnızca https://stageapigw.trendyol.com kullanabilir")
 
 
+def stage_question_id_from_env() -> int:
+    value = os.getenv("TRENDYOL_STAGE_QUESTION_ID", "").strip()
+    if not re.fullmatch(r"[1-9][0-9]{0,18}", value) or int(value) > 2**63 - 1:
+        raise ConfigError("TRENDYOL_STAGE_QUESTION_ID pozitif bir test sorusu ID'si olmalı")
+    return int(value)
+
+
 def _bool(value: str | None, default: bool = False) -> bool:
     if value is None or not value.strip():
         return default
@@ -67,6 +74,7 @@ class Settings:
     db_path: str = PROD_DB_PATH
     init_data_max_age: int = 86400
     trendyol_environment: str = "production"
+    trendyol_stage_question_id: int | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -100,6 +108,7 @@ class Settings:
             admin_ids=frozenset(int(x) for x in env("ADMIN_IDS", "").replace(" ", "").split(",") if x),
             db_path=env("DB_PATH", STAGE_DB_PATH if stage else PROD_DB_PATH),
             trendyol_environment=environment,
+            trendyol_stage_question_id=stage_question_id_from_env() if stage else None,
         )
         settings.check()
         return settings
@@ -107,6 +116,9 @@ class Settings:
     def check(self) -> None:
         _check_trendyol_target(self.trendyol_environment, self.trendyol_base_url)
         if self.trendyol_environment == "stage":
+            if (type(self.trendyol_stage_question_id) is not int
+                    or not 0 < self.trendyol_stage_question_id <= 2**63 - 1):
+                raise ConfigError("TRENDYOL_STAGE_QUESTION_ID pozitif bir test sorusu ID'si olmalı")
             if self.llm_provider != "echo" or self.stars_price != 0 or self.payment_text.strip():
                 raise ConfigError("Stage için LLM_PROVIDER=echo, STARS_PRICE=0 ve boş PAYMENT_TEXT gerekir")
             if (not self.db_path.strip() or

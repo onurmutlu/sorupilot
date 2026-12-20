@@ -105,6 +105,7 @@ dosyası kullanın. Canlı mağaza anahtarlarını veya mevcut veritabanını ko
 
 ```dotenv
 TRENDYOL_ENVIRONMENT=stage
+TRENDYOL_STAGE_QUESTION_ID=123456
 TRENDYOL_BASE_URL=https://stageapigw.trendyol.com
 LLM_PROVIDER=echo
 STARS_PRICE=0
@@ -115,10 +116,13 @@ DB_PATH=data/stage/sorupilot-stage.sqlite3
 Stage modunda canlı Trendyol adresi, harici LLM, tahsilat ayarları ve varsayılan
 üretim veritabanı yolu uygulama açılmadan reddedilir. Bu mod gerçek Telegram test
 botunu kullanabilir; yalnızca yetkili test mağazasıyla ve sentetik soru ile deneyin.
-Test hesabı ve IP izni hazır olunca ilk olarak tek bir salt okunur bağlantı kontrolü yap:
+Test hesabı ve IP izni hazır olunca [bir sentetik test sorusu oluştur](https://developers.trendyol.com/v2.0/docs/creating-customer-questions-in-stage-environment).
+Örnekteki `123456` yerine dönen soru kimliğini gir. Pilot soru listesini taramaz;
+yalnızca bu kimliği okur ve satıcı onayından sonra bu soruyu yanıtlar. Ortak test
+mağazasının genel soru raporu kapalıdır. İlk olarak salt okunur bağlantı kontrolü yap:
 
 ```bash
-TRENDYOL_ENVIRONMENT=stage python -m app.cli trendyol TEST_SATICI_ID
+TRENDYOL_ENVIRONMENT=stage TRENDYOL_STAGE_QUESTION_ID=123456 python -m app.cli trendyol TEST_SATICI_ID
 ```
 
 Komut, Telegram veya ücretli yapay zekâ ayarı gerektirmez; bir test sorusu olup

@@ -108,10 +108,20 @@ class TrendyolClient:
             json={"text": text})
         return answer_id(data, "answerId")
 
-    async def question_status(self, question_id: int) -> tuple[str, str, str]:
+    async def _question_detail(self, question_id: int) -> dict:
         data = await self._request("GET", f"/integration/qna/sellers/{self.seller_id}/questions/{question_id}")
         if not isinstance(data, dict) or str(data.get("id")) != str(question_id):
             raise TrendyolError(None, "Trendyol soru durumu doğrulanamadı.")
+        return data
+
+    async def question_by_id(self, question_id: int) -> dict:
+        data = await self._question_detail(question_id)
+        if not data.get("status"):
+            raise TrendyolError(None, "Trendyol soru durumu doğrulanamadı.")
+        return normalize_question(data)
+
+    async def question_status(self, question_id: int) -> tuple[str, str, str]:
+        data = await self._question_detail(question_id)
         return (str(data.get("status") or ""), answer_id(data.get("answer")),
                 answer_id(data.get("rejectedAnswer")))
 

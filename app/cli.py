@@ -2,7 +2,7 @@
 
     python -m app.cli keygen                       # new ENCRYPTION_KEY
     python -m app.cli setup                        # webhook (if TELEGRAM_MODE=webhook) + Panel button + commands
-    TRENDYOL_ENVIRONMENT=stage python -m app.cli trendyol SELLER_ID  # hidden prompts
+    TRENDYOL_ENVIRONMENT=stage TRENDYOL_STAGE_QUESTION_ID=ID python -m app.cli trendyol SELLER_ID  # hidden prompts
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import getpass
 import re
 import warnings
 
-from .config import ConfigError, PROD_TRENDYOL_URL, Settings, trendyol_target_from_env
+from .config import ConfigError, PROD_TRENDYOL_URL, Settings, stage_question_id_from_env, trendyol_target_from_env
 from .crypto import new_key
 from .trendyol import TrendyolClient, TrendyolError
 
@@ -43,10 +43,14 @@ async def setup(settings: Settings) -> None:
         await api.close()
 
 
-async def check_trendyol(seller_id: str, key: str, secret: str, integrator: str, *, base_url: str) -> int:
+async def check_trendyol(seller_id: str, key: str, secret: str, integrator: str, *, base_url: str, question_id: int | None = None) -> int:
     client = TrendyolClient(seller_id, key, secret, integrator=integrator, base_url=base_url)
     try:
-        questions = await client.waiting_questions(size=1)
+        if question_id is None:
+            waiting = bool(await client.waiting_questions(size=1))
+        else:
+            question = await client.question_by_id(question_id)
+            waiting = question["status"] == "WAITING_FOR_ANSWER"
     except TrendyolError as exc:
         if exc.auth_failed:
             print(f"Bağlantı reddedildi (HTTP {exc.status}). IP yetkisini ve hesap bilgilerini kontrol et.")
@@ -57,7 +61,10 @@ async def check_trendyol(seller_id: str, key: str, secret: str, integrator: str,
         return 1
     finally:
         await client.close()
-    print("Bağlantı başarılı. Cevap bekleyen soru " + ("var." if questions else "dönmedi."))
+    if question_id is None:
+        print("Bağlantı başarılı. Cevap bekleyen soru " + ("var." if waiting else "dönmedi."))
+    else:
+        print("Bağlantı başarılı. Seçili test sorusu " + ("cevap bekliyor." if waiting else "cevap beklemiyor."))
     return 0
 
 
@@ -84,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "trendyol":
         try:
             environment, base_url = trendyol_target_from_env()
+            stage_id = stage_question_id_from_env() if environment == "stage" else None
         except ConfigError as exc:
             parser.error(str(exc))
         if environment == "production" and base_url != PROD_TRENDYOL_URL:
@@ -104,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         if not key.strip() or not secret.strip():
             parser.error("API Key ve API Secret boş olamaz")
         print(f"Trendyol bağlantı kontrolü: {environment}")
-        return asyncio.run(check_trendyol(args.seller_id, key, secret, args.integrator, base_url=base_url))
+        return asyncio.run(check_trendyol(args.seller_id, key, secret, args.integrator, base_url=base_url, question_id=stage_id))
     else:
         asyncio.run(setup(Settings.from_env()))
     return 0
