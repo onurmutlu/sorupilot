@@ -126,6 +126,7 @@ def test_skip(env):
 
 
 def test_auto_mode_sends_confident_and_holds_unsure(env):
+    env.ty.products["AYK-1"] = {"title": "Spor Ayakkabı", "description": "Standart kalıp"}
     connect(env)
     env.client.put("/api/settings", headers=H, json={"mode": "auto", "rules": "Kargo 1-2 iş günü."})
     env.ty.add(1, "Kargo ne zaman çıkar?")
@@ -225,6 +226,7 @@ def test_pages_served(env):
 
 
 def test_rejected_answer_needs_edit_and_is_never_resubmitted_automatically(env):
+    env.ty.products["AYK-1"] = {"title": "Spor Ayakkabı", "description": "Standart kalıp"}
     connect(env)
     env.client.put("/api/settings", headers=H, json={"mode": "auto"})
     env.ty.add(1)

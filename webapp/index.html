@@ -32,6 +32,8 @@
 
       <nav class="tabs">
         <button class="tab active" data-tab="questions">Sorular</button>
+        <button class="tab" data-tab="analytics">Analitik</button>
+        <button class="tab" data-tab="knowledge">Bilgi Bankası</button>
         <button class="tab" data-tab="setup">Mağaza</button>
         <button class="tab" data-tab="try">Dene</button>
         <button class="tab" data-tab="plan">Abonelik</button>
@@ -45,6 +47,28 @@
         <div id="question-list"></div>
       </section>
 
+      <section id="view-analytics" hidden>
+        <div class="card">
+          <h3>Mağaza analitiği</h3>
+          <label>Dönem<select id="analytics-days"><option value="7">7 gün</option><option value="14">14 gün</option><option value="30" selected>30 gün</option><option value="90">90 gün</option></select></label>
+          <button id="analytics-refresh" class="ghost">Yenile</button>
+          <button id="analytics-export" class="ghost">CSV indir</button>
+          <div id="analytics-summary" aria-live="polite"></div>
+        </div>
+        <div class="card"><h3>Günlük soru hacmi</h3><div id="analytics-daily"></div></div>
+        <div class="card"><h3>En çok soru gelen ürünler</h3><div id="analytics-products"></div></div>
+      </section>
+
+      <section id="view-knowledge" hidden>
+        <form id="knowledge-form" class="card">
+          <h3>Mağaza bilgi bankası</h3>
+          <p class="muted small">Yalnızca doğrulanmış mağaza bilgilerini ekleyin. Bu bilgilerle hazırlanan cevaplar onayınıza gelir.</p>
+          <label>Başlık<input name="title" required maxlength="80"></label>
+          <label>Bilgi<textarea name="facts" required minlength="3" maxlength="1500" rows="4"></textarea></label>
+          <button type="submit" class="primary">Kaydet / güncelle</button>
+        </form>
+        <div id="knowledge-list" aria-live="polite"></div>
+      </section>
       <section id="view-setup" hidden>
         <form id="connect-form" class="card">
           <h3>Trendyol bağlantısı</h3>

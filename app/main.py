@@ -3,17 +3,20 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import csv
+import io
 import hmac
 import html
 import logging
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import initdata, webauth
+from . import initdata, webauth, assistant, retrieval, intents, weekly, costs
 from .config import Settings
 from .crypto import Vault
 from .llm import make_llm
@@ -37,6 +40,16 @@ class StoreSettings(BaseModel):
     rules: str = Field("", max_length=4000)
     tone: str = Field("", max_length=300)
     signature: str = Field("", max_length=100)
+
+
+class KnowledgeEntry(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    facts: str = Field(min_length=3, max_length=1500)
+
+
+class ReplyTemplate(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    answer: str = Field(min_length=10, max_length=2000)
 
 
 class Toggle(BaseModel):
@@ -166,7 +179,8 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
 
     @app.get("/api/me")
     async def me(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
-        return service.view(owner(x_telegram_init_data, authorization))
+        user_id = owner(x_telegram_init_data, authorization)
+        return {**service.view(user_id), "is_admin": user_id in settings.admin_ids}
 
     @app.post("/api/connect")
     async def connect(body: Connect, x_telegram_init_data: str | None = Header(None),
@@ -200,6 +214,144 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
         view = service.view(owner_id)
         view["new_questions"] = new
         return view
+
+    @app.get("/api/knowledge")
+    async def knowledge(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return store.knowledge_entries(owner(x_telegram_init_data, authorization))
+
+    @app.put("/api/knowledge")
+    async def save_knowledge(body: KnowledgeEntry, x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        title, facts = body.title.strip(), body.facts.strip()
+        if not title or len(facts) < 3 or assistant.policy_problems(facts):
+            raise HTTPException(400, "Geçersiz mağaza bilgisi.")
+        if not store.save_knowledge(owner_id, title, facts):
+            raise HTTPException(409, "En fazla 100 bilgi kaydı.")
+        return store.knowledge_entries(owner_id)
+
+    @app.delete("/api/knowledge")
+    async def delete_knowledge(title: str, x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        if not store.delete_knowledge(owner_id, title):
+            raise HTTPException(404, "Bilgi bulunamadı.")
+        return store.knowledge_entries(owner_id)
+
+    @app.get("/api/templates/suggest")
+    async def suggest_templates(question_id: int, x_telegram_init_data: str | None = Header(None),
+                                authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        question = store.question(owner_id, question_id)
+        if not question:
+            raise HTTPException(404, "Soru bulunamadı.")
+        return retrieval.suggest(question["text"], store.reply_templates(owner_id))
+
+    @app.get("/api/templates")
+    async def templates(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return store.reply_templates(owner(x_telegram_init_data, authorization))
+
+    @app.put("/api/templates")
+    async def save_template(body: ReplyTemplate, x_telegram_init_data: str | None = Header(None),
+                            authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        title, answer = body.title.strip(), body.answer.strip()
+        if not title or len(answer) < 10 or assistant.policy_problems(answer):
+            raise HTTPException(400, "Şablon boş, kısa veya platform kurallarına aykırı.")
+        if not store.save_reply_template(owner_id, title, answer):
+            raise HTTPException(409, "En fazla 100 şablon saklanabilir.")
+        return store.reply_templates(owner_id)
+
+    @app.delete("/api/templates")
+    async def delete_template(title: str, x_telegram_init_data: str | None = Header(None),
+                              authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        if not store.delete_reply_template(owner_id, title):
+            raise HTTPException(404, "Şablon bulunamadı.")
+        return store.reply_templates(owner_id)
+
+    @app.get("/api/analytics")
+    async def analytics(days: int = 30, x_telegram_init_data: str | None = Header(None),
+                        authorization: str | None = Header(None)):
+        if days not in (7, 14, 30, 90):
+            raise HTTPException(400, "Gün aralığı 7, 14, 30 veya 90 olmalı.")
+        owner_id = owner(x_telegram_init_data, authorization)
+        now = int(time.time())
+        since = now - days * 86400
+        totals = store.stats(owner_id, since)
+        series = store.daily_stats(owner_id, since, now + 1)
+        questions = sum(totals.values())
+        answered = totals.get("answered", 0) + totals.get("auto_answered", 0) + totals.get("legacy_answered", 0)
+        return {
+            "period_days": days,
+            "totals": {"questions": questions, "answered": answered,
+                       "pending": totals.get("pending", 0), "failed": totals.get("error", 0) + totals.get("failed", 0),
+                       "answer_rate": round(answered / questions * 100, 1) if questions else 0},
+            "daily": series,
+        }
+
+    @app.get("/api/admin/metrics")
+    async def admin_metrics(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        user_id = owner(x_telegram_init_data, authorization)
+        if user_id not in settings.admin_ids:
+            raise HTTPException(403, "Yetkisiz erişim.")
+        return JSONResponse(store.admin_metrics(int(time.time())), headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/billing")
+    async def billing(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        account = store.store(owner_id)
+        now = int(time.time())
+        rows = store.payments(owner_id, 100)
+        return {"plan": service.view(owner_id)["plan"], "paid_until": account["paid_until"],
+                "trial_until": account["trial_until"], "active": max(account["paid_until"], account["trial_until"]) > now,
+                "payments": [{k: p[k] for k in ("amount", "currency", "recurring", "paid_until", "refunded", "created_at")} for p in rows],
+                "history_limit": 100}
+
+    @app.get("/api/analytics/ai-usage")
+    async def ai_usage(days: int = 30, x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        if days not in (7, 14, 30, 90):
+            raise HTTPException(400, "Geçersiz dönem.")
+        rows = store.ai_usage(owner(x_telegram_init_data, authorization), int(time.time()) - days * 86400)
+        return {"period_days": days, "models": rows, "cost_usd": costs.estimate(rows, settings.ai_pricing_json) if rows else None, "cost_is_estimate": True}
+
+    @app.get("/api/analytics/weekly")
+    async def weekly_report(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return weekly.report(store, owner(x_telegram_init_data, authorization), int(time.time()))
+
+    @app.get("/api/analytics/intents")
+    async def analytics_intents(days: int = 30, x_telegram_init_data: str | None = Header(None),
+                                authorization: str | None = Header(None)):
+        if days not in (7, 14, 30, 90):
+            raise HTTPException(400, "Geçersiz dönem.")
+        owner_id = owner(x_telegram_init_data, authorization)
+        rows = store.intent_questions(owner_id, int(time.time()) - days * 86400)
+        return {**intents.summarize(rows[:5000]), "period_days": days, "truncated": len(rows) > 5000}
+
+    @app.get("/api/analytics/products")
+    async def analytics_products(days: int = 30, x_telegram_init_data: str | None = Header(None),
+                                 authorization: str | None = Header(None)):
+        if days not in (7, 14, 30, 90):
+            raise HTTPException(400, "Gün aralığı 7, 14, 30 veya 90 olmalı.")
+        owner_id = owner(x_telegram_init_data, authorization)
+        since = int(time.time()) - days * 86400
+        return {"period_days": days, "products": store.product_stats(owner_id, since, 20)}
+
+    @app.get("/api/questions/export.csv")
+    async def export_questions(x_telegram_init_data: str | None = Header(None),
+                               authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        rows = store.recent_questions(owner_id, 5000)
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["id", "created_at", "product", "question", "draft", "final_answer", "status", "note"])
+        def safe_cell(value):
+            value = str(value or "")
+            return "'" + value if (value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@"))) else value
+        for row in rows:
+            writer.writerow([safe_cell(row[k]) for k in
+                             ("id", "created_at", "product_name", "text", "draft", "final_answer", "status", "note")])
+        return Response("\ufeff" + output.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="sorupilot-questions.csv"',
+                                 "Cache-Control": "no-store"})
 
     @app.get("/api/questions")
     async def questions(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):

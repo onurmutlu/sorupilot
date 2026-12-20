@@ -9,6 +9,17 @@ import json
 import httpx
 
 
+class MeteredText(str):
+    def __new__(cls, text, provider, model, usage, input_key, output_key):
+        obj = super().__new__(cls, text)
+        obj.provider, obj.model = provider, model
+        def count(key):
+            value = usage.get(key)
+            return value if type(value) is int and value >= 0 else None
+        obj.input_tokens, obj.output_tokens = count(input_key), count(output_key)
+        return obj
+
+
 class LLMError(Exception):
     pass
 
@@ -30,7 +41,7 @@ class AnthropicLLM:
         if response.status_code != 200:
             raise LLMError(f"anthropic {response.status_code}")
         data = response.json()
-        return "".join(part.get("text", "") for part in data.get("content", []) if part.get("type") == "text")
+        return MeteredText("".join(part.get("text", "") for part in data.get("content", []) if part.get("type") == "text"), "anthropic", self.model, data.get("usage") or {}, "input_tokens", "output_tokens")
 
     async def close(self):
         await self.client.aclose()
@@ -53,7 +64,8 @@ class OpenAILLM:
             raise LLMError(type(exc).__name__) from None
         if response.status_code != 200:
             raise LLMError(f"openai {response.status_code}")
-        return response.json()["choices"][0]["message"]["content"] or ""
+        data = response.json()
+        return MeteredText(data["choices"][0]["message"]["content"] or "", "openai", self.model, data.get("usage") or {}, "prompt_tokens", "completion_tokens")
 
     async def close(self):
         await self.client.aclose()
