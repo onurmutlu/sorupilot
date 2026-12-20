@@ -115,3 +115,13 @@ Custom normalized JSON format (synthetic example, not a direct official API resp
 ```
 
 Only ANSWERED and WAITING_FOR_ANSWER enter the aggregate; REJECTED and REPORTED are excluded. A unique question identifier is required for deduplication and is discarded along with any customer text. Only the aggregate snapshot and source label persist. The operator must confirm authorization and completeness; the importer does not authenticate the export, independently validate scope or calculate response delays. Never use a filtered or partial export as total question evidence. Existing numeric seller suffix aliases preserve CRM identity and suppression. Pre-existing ambiguous duplicates fail closed during import and require manual resolution. Tests: 24 local passing; the previous PR revision passed both GitHub CI workflows. Synthetic end-to-end CLI audit, queue, review and handoff verified without external calls.
+
+## Local operator dashboard
+
+```sh
+python -m agent dashboard
+```
+
+Open http://127.0.0.1:8765 in a local browser and sign in as `operator` with the temporary password printed in the terminal. Alternatively set a private `LEAD_DASHBOARD_PASSWORD` of at least 16 characters. Use `--port` to select another loopback port. The UI shows funnel counts, scored observations, draft actions, manual outcomes and suppression; JSON download exports the handoff contract. Import seller data through the existing CLI. No external assets or messages are loaded or sent.
+
+The Python standard-library server binds only to IPv4 loopback, rejects unexpected Host headers, checks HTTP Basic authentication and CSRF tokens, and escapes imported content. This is a local development console, not a production web server; never expose it with a tunnel or reverse proxy. The dashboard itself does not call AI or Telegram. Local HTTP tests exercise auth, cross-origin/CSRF rejection, escaping and draft approval. Total local tests: 26. The previous audit commit passed both GitHub workflows; latest CI remains to be checked.
