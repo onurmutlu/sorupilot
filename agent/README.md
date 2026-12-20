@@ -154,3 +154,20 @@ python -m agent seller-report --demo > example-report.html
 ```
 
 For a seller-authorized aggregate JSON produced by `seller-audit`, optionally generate a private HTML report with `python -m agent seller-report --input audit.json > seller-report.html`. Use a private directory and restrict file permissions before writing real data. The report validates counts, denominator, ratio, timestamps and scope; it removes seller IDs and ignores message fields. It contains no external assets, tracking, AI calls, or prospect delivery. The input provenance is not independently authenticated. No revenue, ROI, response-time or conversion claim is inferred. Share only with the authorized seller. The public synthetic pilot now exposes `/report` with generated fictional data exclusively; it cannot import JSON or access seller secrets. 38 local tests passed.
+
+## One-command private pilot
+
+```sh
+python -m agent doctor
+python -m agent seller-pilot --demo --output example-pilot.html
+```
+
+Doctor checks only local configuration formats and dependency presence; it never authenticates or proves account permission and never prints environment values. The synthetic report requires no credentials and makes no external calls.
+
+For an authorized seller only, after configuring credentials privately:
+
+```sh
+python -m agent seller-pilot --days 7 --seller-authorized --allow-live --output private-report.html
+```
+
+This reserves a new owner-only file (mode 0600 on POSIX) before making the two read-only audit requests, refuses to overwrite an existing path, removes incomplete reports on handled errors, and generates HTML directly without storing the raw audit JSON. Use a private trusted directory and share only with the authorized seller. Neither command sends messages, calls a paid AI, or writes to CRM. File access permissions on non-POSIX systems require independent verification. Tests: 42 local lead-agent tests passing. Live seller credentials remain unverified. Public Render demo is not updated by these local-only commands.
