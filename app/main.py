@@ -42,6 +42,11 @@ class StoreSettings(BaseModel):
     signature: str = Field("", max_length=100)
 
 
+class KnowledgeEntry(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    facts: str = Field(min_length=3, max_length=1500)
+
+
 class ReplyTemplate(BaseModel):
     title: str = Field(min_length=1, max_length=80)
     answer: str = Field(min_length=10, max_length=2000)
@@ -208,6 +213,27 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
         view = service.view(owner_id)
         view["new_questions"] = new
         return view
+
+    @app.get("/api/knowledge")
+    async def knowledge(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        return store.knowledge_entries(owner(x_telegram_init_data, authorization))
+
+    @app.put("/api/knowledge")
+    async def save_knowledge(body: KnowledgeEntry, x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        title, facts = body.title.strip(), body.facts.strip()
+        if not title or len(facts) < 3 or assistant.policy_problems(facts):
+            raise HTTPException(400, "Geçersiz mağaza bilgisi.")
+        if not store.save_knowledge(owner_id, title, facts):
+            raise HTTPException(409, "En fazla 100 bilgi kaydı.")
+        return store.knowledge_entries(owner_id)
+
+    @app.delete("/api/knowledge")
+    async def delete_knowledge(title: str, x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
+        owner_id = owner(x_telegram_init_data, authorization)
+        if not store.delete_knowledge(owner_id, title):
+            raise HTTPException(404, "Bilgi bulunamadı.")
+        return store.knowledge_entries(owner_id)
 
     @app.get("/api/templates/suggest")
     async def suggest_templates(question_id: int, x_telegram_init_data: str | None = Header(None),
