@@ -34,3 +34,19 @@ class PilotTests(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
             thread.join()
+
+    def test_scenarios(self):
+        queue=demo("queue")
+        self.assertEqual(queue["status_counts"]["drafted"],3)
+        approved=demo("approve")
+        self.assertEqual(approved["status_counts"]["approved"],1)
+        rejected=demo("reject")
+        self.assertEqual(rejected["suppression_count"],1)
+        self.assertNotIn("Kurgusal Ev & Yaşam",[item["name"] for item in rejected["drafts"]])
+        opted=demo("optout")
+        self.assertEqual(opted["suppression_count"],1)
+        self.assertNotIn("Kurgusal Teknoloji",[item["name"] for item in opted["drafts"]])
+        self.assertEqual(demo("queue")["status_counts"]["drafted"],3)
+        self.assertIn('scenario=approve',page(queue))
+        with self.assertRaises(ValueError):
+            demo("unknown")
