@@ -6,6 +6,7 @@ import contextlib
 import hmac
 import html
 import logging
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -200,6 +201,26 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
         view = service.view(owner_id)
         view["new_questions"] = new
         return view
+
+    @app.get("/api/analytics")
+    async def analytics(days: int = 30, x_telegram_init_data: str | None = Header(None),
+                        authorization: str | None = Header(None)):
+        if days not in (7, 14, 30, 90):
+            raise HTTPException(400, "Gün aralığı 7, 14, 30 veya 90 olmalı.")
+        owner_id = owner(x_telegram_init_data, authorization)
+        now = int(time.time())
+        since = now - days * 86400
+        totals = store.stats(owner_id, since)
+        series = store.daily_stats(owner_id, since, now + 1)
+        questions = sum(totals.values())
+        answered = totals.get("answered", 0) + totals.get("auto_answered", 0) + totals.get("legacy_answered", 0)
+        return {
+            "period_days": days,
+            "totals": {"questions": questions, "answered": answered,
+                       "pending": totals.get("pending", 0), "failed": totals.get("error", 0) + totals.get("failed", 0),
+                       "answer_rate": round(answered / questions * 100, 1) if questions else 0},
+            "daily": series,
+        }
 
     @app.get("/api/questions")
     async def questions(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
