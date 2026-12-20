@@ -273,8 +273,10 @@
           });
           const templates = el("select");
           const first = el("option", "", "Hazır cevap seç…"); first.value = ""; templates.append(first);
-          api("/api/templates").then(rows => {
-            rows.forEach((r, i) => { const option = el("option", "", r.title); option.value = String(i + 1); templates.append(option); });
+          Promise.all([api("/api/templates"), api("/api/templates/suggest?question_id=" + encodeURIComponent(q.id))]).then(([all, suggested]) => {
+            const recommended = new Set(suggested.map(r => r.title));
+            const rows = [...suggested, ...all.filter(r => !recommended.has(r.title))];
+            rows.forEach((r, i) => { const option = el("option", "", (recommended.has(r.title) ? "Önerilen · " : "") + r.title); option.value = String(i + 1); templates.append(option); });
             templates.onchange = () => { if (templates.value) area.value = rows[Number(templates.value) - 1].answer; };
           }).catch(err => toast(err.message));
           const remember = el("button", "ghost", "Şablon olarak kaydet");
