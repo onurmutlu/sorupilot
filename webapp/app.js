@@ -166,6 +166,18 @@
       }
       plan.append(el("b", "small", "Ödemeler"), list);
     }
+    const history = el("button", "ghost", "Abonelik detayları ve ödeme geçmişi");
+    history.onclick = () => busy(history, async () => {
+      const data = await api("/api/billing");
+      const details = el("div", "card");
+      const date = value => value ? new Date(value * 1000).toLocaleString("tr-TR") : "—";
+      details.append(el("p", "", "Ücretli erişim bitişi: " + date(data.paid_until)),
+        el("p", "", "Deneme bitişi: " + date(data.trial_until)));
+      for (const p of data.payments) details.append(el("p", "small", date(p.created_at) + " · " + p.amount + " " + p.currency + (p.refunded ? " · İade" : "")));
+      if (!data.payments.length) details.append(el("p", "muted", "Ödeme kaydı yok."));
+      history.replaceWith(details);
+    });
+    plan.append(history);
     const support = state.support_username || "SiyahKare";
     const help = el("p", "muted small");
     const a = el("a", "", `@${support}`);
