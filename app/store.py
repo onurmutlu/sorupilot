@@ -56,6 +56,12 @@ CREATE TABLE IF NOT EXISTS payments (
     refunded        INTEGER NOT NULL DEFAULT 0,
     created_at      INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS knowledge_entries (
+    owner_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    facts TEXT NOT NULL,
+    PRIMARY KEY (owner_id, title)
+);
 CREATE TABLE IF NOT EXISTS reply_templates (
     owner_id INTEGER NOT NULL,
     title TEXT NOT NULL,
@@ -141,6 +147,21 @@ class Store:
 
     def seller_taken(self, seller_id: str, owner_id: int) -> bool:
         return self._one("SELECT 1 FROM stores WHERE seller_id = ? AND owner_id != ?", (seller_id, owner_id)) is not None
+
+    def knowledge_entries(self, owner_id: int) -> list[dict]:
+        return self._all("SELECT title, facts FROM knowledge_entries WHERE owner_id = ? ORDER BY title", (owner_id,))
+
+    def save_knowledge(self, owner_id: int, title: str, facts: str) -> bool:
+        with self._lock:
+            existing = self._db.execute("SELECT 1 FROM knowledge_entries WHERE owner_id=? AND title=?", (owner_id, title)).fetchone()
+            count = self._db.execute("SELECT COUNT(*) FROM knowledge_entries WHERE owner_id=?", (owner_id,)).fetchone()[0]
+            if not existing and count >= 100:
+                return False
+            self._db.execute("INSERT INTO knowledge_entries VALUES (?, ?, ?) ON CONFLICT(owner_id,title) DO UPDATE SET facts=excluded.facts", (owner_id,title,facts))
+            return True
+
+    def delete_knowledge(self, owner_id: int, title: str) -> bool:
+        return self._run("DELETE FROM knowledge_entries WHERE owner_id=? AND title=?", (owner_id,title)) > 0
 
     def reply_templates(self, owner_id: int) -> list[dict]:
         return self._all("SELECT title, answer, updated_at FROM reply_templates WHERE owner_id = ? ORDER BY title", (owner_id,))
