@@ -49,6 +49,8 @@ class TrendyolClient:
             response = await self._client.request(method, url, auth=self._auth, headers=self._headers, **kwargs)
         except httpx.HTTPError as exc:
             raise TrendyolError(None, f"Trendyol'a ulaşılamadı ({type(exc).__name__})") from None
+        if 300 <= response.status_code < 400:
+            raise TrendyolError(response.status_code, "Trendyol beklenmeyen bir yönlendirme döndürdü.")
         if response.status_code in (401, 403):
             raise TrendyolError(response.status_code,
                                 "Trendyol API bilgileri reddedildi. Satıcı ID, API Key ve API Secret'ı kontrol et.")
@@ -70,7 +72,7 @@ class TrendyolClient:
             "GET", f"/integration/qna/sellers/{self.seller_id}/questions/filter",
             params={"status": WAITING, "page": page, "size": size,
                     "orderByField": "CreatedDate", "orderByDirection": "ASC"})
-        return [normalize_question(q) for q in (data or {}).get("content", []) or []]
+        return _question_rows(data)
 
     async def answered_questions(self, size: int = 20, days: int = 14) -> list[dict]:
         """Recent answered questions, used to learn the store's tone."""
@@ -79,7 +81,7 @@ class TrendyolClient:
             "GET", f"/integration/qna/sellers/{self.seller_id}/questions/filter",
             params={"status": "ANSWERED", "page": 0, "size": size, "startDate": end - days * 86400000,
                     "endDate": end, "orderByField": "CreatedDate", "orderByDirection": "DESC"})
-        return [normalize_question(q) for q in (data or {}).get("content", []) or []]
+        return _question_rows(data)
 
     async def questions_between(self, start_ms: int, end_ms: int, page: int = 0, size: int = 50) -> tuple[list[dict], int]:
         """All questions (any status) created in [start_ms, end_ms], one page. Returns (questions, total_pages).
@@ -90,12 +92,12 @@ class TrendyolClient:
             "GET", f"/integration/qna/sellers/{self.seller_id}/questions/filter",
             params={"startDate": int(start_ms), "endDate": int(end_ms), "page": page, "size": size,
                     "orderByField": "CreatedDate", "orderByDirection": "ASC"})
-        data = data or {}
+        rows = _question_rows(data)
         try:
             pages = int(data.get("totalPages") or 0)
         except (TypeError, ValueError):
             pages = 0
-        return [normalize_question(q) for q in data.get("content", []) or []], pages
+        return rows, pages
 
     async def answer(self, question_id: int | str, text: str) -> str:
         text = text.strip()
@@ -148,6 +150,22 @@ def _error_text(response: httpx.Response) -> str:
             return str(first.get("message") or first.get("key") or first)[:200]
         return str(data.get("message") or data.get("exception") or data)[:200]
     return str(data)[:200]
+
+
+def _question_rows(data: object) -> list[dict]:
+    """Only an explicit empty page can verify a store with zero questions."""
+    message = "Trendyol soru listesi doğrulanamadı. Lütfen biraz sonra tekrar dene."
+    if not isinstance(data, dict) or not isinstance(data.get("content"), list):
+        raise TrendyolError(None, message)
+    rows = []
+    for question in data["content"]:
+        if not answer_id(question):
+            raise TrendyolError(None, message)
+        try:
+            rows.append(normalize_question(question))
+        except (TypeError, ValueError, OverflowError):
+            raise TrendyolError(None, message) from None
+    return rows
 
 
 def normalize_question(q: dict) -> dict:
