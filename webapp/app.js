@@ -364,7 +364,7 @@
         if (model.measured_calls !== model.calls) summary.append(el("p", "muted small", "Bazı çağrılarda token bilgisi eksik."));
       }
       if (!usage.models.length) summary.append(el("p", "muted small", "Ölçülmüş kullanım yok."));
-      summary.append(el("p", "muted small", "USD maliyeti henüz hesaplanmıyor."));
+      summary.append(el("p", "muted small", usage.cost_usd == null ? "USD maliyeti için fiyat veya kullanım bilgisi eksik." : "Tahmini API maliyeti: $" + usage.cost_usd));
       summary.append(el("h3", "", "Haftalık performans"));
       summary.append(el("p", "", "Son 7 gün: " + weekly.current.questions + " soru · Önceki 7 gün: " + weekly.previous.questions));
       summary.append(el("p", "", "Soru farkı: " + weekly.question_delta + " · Cevap oranı: %" + weekly.answer_rate));
