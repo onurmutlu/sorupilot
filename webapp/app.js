@@ -423,6 +423,10 @@
           + `\n\n${res.confident ? "✅ Otomatik modda kendisi gönderirdi." : "⚠️ Onayına gelirdi."}`
           + (res.note ? `\nNot: ${res.note}` : "")
           + (f.elements.product_main_id.value && !res.product_found ? "\nÜrün bulunamadı, sadece kurallar kullanıldı." : "");
+        if (res.quality) {
+          box.append(el("p", "small", "Kural bazlı kalite puanı: " + res.quality.score + "/100"));
+          box.append(el("p", "muted small", "Bu puan doğruluk garantisi değildir."));
+        }
         if (!state.steps.try) refresh();
       });
     };
