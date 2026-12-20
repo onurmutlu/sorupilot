@@ -70,7 +70,9 @@ class TrendyolClient:
             "GET", f"/integration/qna/sellers/{self.seller_id}/questions/filter",
             params={"status": WAITING, "page": page, "size": size,
                     "orderByField": "CreatedDate", "orderByDirection": "ASC"})
-        return [normalize_question(q) for q in (data or {}).get("content", []) or []]
+        if not isinstance(data, dict) or not isinstance(data.get("content"), list):
+            raise TrendyolError(None, "Trendyol soru listesi doğrulanamadı.")
+        return [normalize_question(q) for q in data["content"]]
 
     async def answered_questions(self, size: int = 20, days: int = 14) -> list[dict]:
         """Recent answered questions, used to learn the store's tone."""

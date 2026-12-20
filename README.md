@@ -49,7 +49,7 @@ uvicorn app.main:app --factory --port 8000
 ### Trendyol bilgilerini tek başına test etmek
 
 ```bash
-python -m app.cli trendyol SATICI_ID API_KEY API_SECRET
+python -m app.cli trendyol SATICI_ID  # Anahtarlar terminalde görünmeden sorulur
 ```
 
 ## Satış ve ödeme
@@ -115,6 +115,16 @@ DB_PATH=data/stage/sorupilot-stage.sqlite3
 Stage modunda canlı Trendyol adresi, harici LLM, tahsilat ayarları ve varsayılan
 üretim veritabanı yolu uygulama açılmadan reddedilir. Bu mod gerçek Telegram test
 botunu kullanabilir; yalnızca yetkili test mağazasıyla ve sentetik soru ile deneyin.
+Test hesabı ve IP izni hazır olunca ilk olarak tek bir salt okunur bağlantı kontrolü yap:
+
+```bash
+TRENDYOL_ENVIRONMENT=stage python -m app.cli trendyol TEST_SATICI_ID
+```
+
+Komut, Telegram veya ücretli yapay zekâ ayarı gerektirmez; bir test sorusu olup
+olmadığını bildirir, soru metnini göstermez ve yanıt göndermez. Red durumunda
+hesap bilgilerini ve IP iznini Satıcı Destek ile kontrol et.
+
 Düzenle/onayla, “Gönderildi” durumunu doğrula, ardından eşleşen yayın teyidini
 kontrol et. Mod kapalıysa mevcut üretim varsayılanları değişmez.
 

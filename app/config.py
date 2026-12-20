@@ -17,6 +17,21 @@ class ConfigError(ValueError):
     pass
 
 
+def trendyol_target_from_env() -> tuple[str, str]:
+    environment = os.getenv("TRENDYOL_ENVIRONMENT", "production").strip().lower()
+    default_url = STAGE_TRENDYOL_URL if environment == "stage" else PROD_TRENDYOL_URL
+    base_url = os.getenv("TRENDYOL_BASE_URL", default_url).rstrip("/")
+    _check_trendyol_target(environment, base_url)
+    return environment, base_url
+
+
+def _check_trendyol_target(environment: str, base_url: str) -> None:
+    if environment not in ("production", "stage"):
+        raise ConfigError("TRENDYOL_ENVIRONMENT production ya da stage olmalı")
+    if environment == "stage" and base_url != STAGE_TRENDYOL_URL:
+        raise ConfigError("Stage yalnızca https://stageapigw.trendyol.com kullanabilir")
+
+
 def _bool(value: str | None, default: bool = False) -> bool:
     if value is None or not value.strip():
         return default
@@ -59,7 +74,7 @@ class Settings:
         if missing:
             raise ConfigError("Eksik ortam değişkeni: " + ", ".join(missing))
         env = os.getenv
-        environment = env("TRENDYOL_ENVIRONMENT", "production").strip().lower()
+        environment, trendyol_base_url = trendyol_target_from_env()
         stage = environment == "stage"
         settings = cls(
             bot_token=os.environ["BOT_TOKEN"],
@@ -72,7 +87,7 @@ class Settings:
             llm_provider=env("LLM_PROVIDER", "echo" if stage else "anthropic").lower(),
             llm_api_key=env("LLM_API_KEY", ""),
             llm_model=env("LLM_MODEL", "claude-haiku-5-5"),
-            trendyol_base_url=env("TRENDYOL_BASE_URL", STAGE_TRENDYOL_URL if stage else PROD_TRENDYOL_URL).rstrip("/"),
+            trendyol_base_url=trendyol_base_url,
             integrator_name=env("INTEGRATOR_NAME", "SiyahKare"),
             poll_interval=int(env("POLL_INTERVAL", "120")),
             trial_days=int(env("TRIAL_DAYS", "7")),
@@ -90,11 +105,8 @@ class Settings:
         return settings
 
     def check(self) -> None:
-        if self.trendyol_environment not in ("production", "stage"):
-            raise ConfigError("TRENDYOL_ENVIRONMENT production ya da stage olmalı")
+        _check_trendyol_target(self.trendyol_environment, self.trendyol_base_url)
         if self.trendyol_environment == "stage":
-            if self.trendyol_base_url != STAGE_TRENDYOL_URL:
-                raise ConfigError("Stage yalnızca https://stageapigw.trendyol.com kullanabilir")
             if self.llm_provider != "echo" or self.stars_price != 0 or self.payment_text.strip():
                 raise ConfigError("Stage için LLM_PROVIDER=echo, STARS_PRICE=0 ve boş PAYMENT_TEXT gerekir")
             if (not self.db_path.strip() or
