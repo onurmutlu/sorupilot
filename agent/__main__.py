@@ -51,6 +51,7 @@ def main():
         sub.add_parser(name)
     sub.add_parser("daily").add_argument("--limit", type=int, default=15)
     sub.add_parser("handoff")
+    sub.add_parser("dashboard").add_argument("--port",type=int,default=8765)
     sub.add_parser("draft").add_argument("store_id", type=int)
     ai = sub.add_parser("ai-draft")
     ai.add_argument("store_id", type=int)
@@ -73,6 +74,10 @@ def main():
     args = parser.parse_args()
     if args.command == "scan":
         parser.exit(2, "Disabled: live adapters are not implemented or authorized.\n")
+    if args.command == "dashboard":
+        from .dashboard import serve
+        serve(args.db,args.port)
+        return
     with connect(args.db) as db:
         if args.command == "init":
             print("Lead database initialized")
