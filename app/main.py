@@ -184,8 +184,7 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
     async def update_settings(body: StoreSettings, x_telegram_init_data: str | None = Header(None),
                               authorization: str | None = Header(None)):
         owner_id = owner(x_telegram_init_data, authorization)
-        store.update_settings(owner_id, body.model_dump())
-        return service.view(owner_id)
+        return service.update_settings(owner_id, body.model_dump())
 
     @app.post("/api/active")
     async def set_active(body: Toggle, x_telegram_init_data: str | None = Header(None),

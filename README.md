@@ -125,6 +125,8 @@ Komut, Telegram veya ücretli yapay zekâ ayarı gerektirmez; bir test sorusu ol
 olmadığını bildirir, soru metnini göstermez ve yanıt göndermez. Red durumunda
 hesap bilgilerini ve IP iznini Satıcı Destek ile kontrol et.
 
+Test ortamında otomatik yanıt gönderimi kapalıdır. Eski bir mağaza ayarında
+otomatik mod kayıtlı olsa bile taslak, satıcı onayı olmadan gönderilmez.
 Düzenle/onayla, “Gönderildi” durumunu doğrula, ardından eşleşen yayın teyidini
 kontrol et. Mod kapalıysa mevcut üretim varsayılanları değişmez.
 

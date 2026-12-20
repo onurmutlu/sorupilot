@@ -98,6 +98,16 @@ class SoruPilot:
         self.store.update_store(owner_id, active=int(active), last_error="" if active else store["last_error"])
         return self.view(owner_id)
 
+    @property
+    def approval_required(self) -> bool:
+        return self.settings.trendyol_environment == "stage"
+
+    def update_settings(self, owner_id: int, values: dict) -> dict:
+        if self.approval_required and values.get("mode") == "auto":
+            raise ServiceError("Trendyol test ortamında her cevap için satıcı onayı gerekir.")
+        self.store.update_settings(owner_id, values)
+        return self.view(owner_id)
+
     def view(self, owner_id: int) -> dict:
         store = self.store.store(owner_id)
         if not store:
@@ -109,7 +119,9 @@ class SoruPilot:
             "owner_name": store["owner_name"], "store_name": store["store_name"],
             "connected": bool(store["seller_id"]), "seller_id": store["seller_id"],
             "active": bool(store["active"]), "chat_ready": bool(store["chat_ready"]),
-            "mode": store["mode"], "rules": store["rules"], "tone": store["tone"], "signature": store["signature"],
+            "mode": "approve" if self.approval_required else store["mode"],
+            "approval_required": self.approval_required,
+            "rules": store["rules"], "tone": store["tone"], "signature": store["signature"],
             "plan": "paid" if store["paid_until"] > now else ("trial" if store["trial_until"] > now else
                                                                ("expired" if until else "none")),
             "days_left": _days_left(until, now), "price_text": self.settings.price_text,
@@ -414,7 +426,7 @@ class SoruPilot:
         owner_id = store["owner_id"]
         product = await self._product(client, question["product_main_id"])
         draft = await self.draft(store, question, product)
-        if store["mode"] == "auto" and draft.confident and draft.answer:
+        if not self.approval_required and store["mode"] == "auto" and draft.confident and draft.answer:
             self.store.add_question(owner_id, question, draft.answer, True, draft.note, "sending")
             try:
                 answer_id = await client.answer(question["id"], draft.answer)
