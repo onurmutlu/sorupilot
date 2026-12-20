@@ -49,7 +49,7 @@ uvicorn app.main:app --factory --port 8000
 ### Trendyol bilgilerini tek başına test etmek
 
 ```bash
-python -m app.cli trendyol SATICI_ID API_KEY API_SECRET
+python -m app.cli trendyol SATICI_ID  # Anahtarlar terminalde görünmeden sorulur
 ```
 
 ## Satış ve ödeme
@@ -96,3 +96,42 @@ edilebilir.
 Trendyol aynı yanıtı reddeder ve soruyu tekrar açarsa satıcı düzenleyip yeniden
 gönderebilir. SoruPilot reddedilen metni otomatik tekrar göndermez. Kimliği
 eşleşmeyen dış yanıtlar ve daha eski, teyitsiz kayıtlar yayın sayısına eklenmez.
+
+### Gerçek Trendyol test ortamı
+
+Trendyol'dan yetkili test hesabı ve ağ çıkış IP izni almadan bu adımı başlatmayın.
+Yeni bir çalışma dizini ve ayrı test botu, şifreleme anahtarı ve boş SQLite
+dosyası kullanın. Canlı mağaza anahtarlarını veya mevcut veritabanını kopyalamayın.
+
+```dotenv
+TRENDYOL_ENVIRONMENT=stage
+TRENDYOL_STAGE_QUESTION_ID=123456
+TRENDYOL_BASE_URL=https://stageapigw.trendyol.com
+LLM_PROVIDER=echo
+STARS_PRICE=0
+PAYMENT_TEXT=
+DB_PATH=data/stage/sorupilot-stage.sqlite3
+```
+
+Stage modunda canlı Trendyol adresi, harici LLM, tahsilat ayarları ve varsayılan
+üretim veritabanı yolu uygulama açılmadan reddedilir. Bu mod gerçek Telegram test
+botunu kullanabilir; yalnızca yetkili test mağazasıyla ve sentetik soru ile deneyin.
+Test hesabı ve IP izni hazır olunca [bir sentetik test sorusu oluştur](https://developers.trendyol.com/v2.0/docs/creating-customer-questions-in-stage-environment).
+Örnekteki `123456` yerine dönen soru kimliğini gir. Pilot soru listesini taramaz;
+yalnızca bu kimliği okur ve satıcı onayından sonra bu soruyu yanıtlar. Ortak test
+mağazasının genel soru raporu kapalıdır. İlk olarak salt okunur bağlantı kontrolü yap:
+
+```bash
+TRENDYOL_ENVIRONMENT=stage TRENDYOL_STAGE_QUESTION_ID=123456 python -m app.cli trendyol TEST_SATICI_ID
+```
+
+Komut, Telegram veya ücretli yapay zekâ ayarı gerektirmez; bir test sorusu olup
+olmadığını bildirir, soru metnini göstermez ve yanıt göndermez. Red durumunda
+hesap bilgilerini ve IP iznini Satıcı Destek ile kontrol et.
+
+Test ortamında otomatik yanıt gönderimi kapalıdır. Eski bir mağaza ayarında
+otomatik mod kayıtlı olsa bile taslak, satıcı onayı olmadan gönderilmez.
+Düzenle/onayla, “Gönderildi” durumunu doğrula, ardından eşleşen yayın teyidini
+kontrol et. Mod kapalıysa mevcut üretim varsayılanları değişmez.
+
+[Trendyol test hesabı ve IP izni](https://developers.trendyol.com/v2.0/docs/3-prod-stage-environments-1)

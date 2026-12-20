@@ -3,11 +3,40 @@ from __future__ import annotations
 
 import os
 import re
+from pathlib import Path
 from dataclasses import dataclass
+
+
+PROD_TRENDYOL_URL = "https://apigw.trendyol.com"
+STAGE_TRENDYOL_URL = "https://stageapigw.trendyol.com"
+PROD_DB_PATH = "data/sorupilot.sqlite3"
+STAGE_DB_PATH = "data/stage/sorupilot-stage.sqlite3"
 
 
 class ConfigError(ValueError):
     pass
+
+
+def trendyol_target_from_env() -> tuple[str, str]:
+    environment = os.getenv("TRENDYOL_ENVIRONMENT", "production").strip().lower()
+    default_url = STAGE_TRENDYOL_URL if environment == "stage" else PROD_TRENDYOL_URL
+    base_url = os.getenv("TRENDYOL_BASE_URL", default_url).rstrip("/")
+    _check_trendyol_target(environment, base_url)
+    return environment, base_url
+
+
+def _check_trendyol_target(environment: str, base_url: str) -> None:
+    if environment not in ("production", "stage"):
+        raise ConfigError("TRENDYOL_ENVIRONMENT production ya da stage olmalı")
+    if environment == "stage" and base_url != STAGE_TRENDYOL_URL:
+        raise ConfigError("Stage yalnızca https://stageapigw.trendyol.com kullanabilir")
+
+
+def stage_question_id_from_env() -> int:
+    value = os.getenv("TRENDYOL_STAGE_QUESTION_ID", "").strip()
+    if not re.fullmatch(r"[1-9][0-9]{0,18}", value) or int(value) > 2**63 - 1:
+        raise ConfigError("TRENDYOL_STAGE_QUESTION_ID pozitif bir test sorusu ID'si olmalı")
+    return int(value)
 
 
 def _bool(value: str | None, default: bool = False) -> bool:
@@ -30,7 +59,7 @@ class Settings:
     llm_api_key: str = ""
     llm_model: str = "claude-haiku-5-5"
     # Trendyol
-    trendyol_base_url: str = "https://apigw.trendyol.com"
+    trendyol_base_url: str = PROD_TRENDYOL_URL
     integrator_name: str = "SiyahKare"        # User-Agent: "{sellerId} - {integrator_name}"
     poll_interval: int = 120                  # seconds between question checks per store
     # plans: Telegram Stars monthly subscription (automatic) and/or IBAN by hand, extended with /uzat
@@ -42,8 +71,10 @@ class Settings:
     contact_email: str = ""
     support_username: str = "SiyahKare"       # Telegram username for /paysupport and the site
     admin_ids: frozenset[int] = frozenset()
-    db_path: str = "data/sorupilot.sqlite3"
+    db_path: str = PROD_DB_PATH
     init_data_max_age: int = 86400
+    trendyol_environment: str = "production"
+    trendyol_stage_question_id: int | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -51,6 +82,8 @@ class Settings:
         if missing:
             raise ConfigError("Eksik ortam değişkeni: " + ", ".join(missing))
         env = os.getenv
+        environment, trendyol_base_url = trendyol_target_from_env()
+        stage = environment == "stage"
         settings = cls(
             bot_token=os.environ["BOT_TOKEN"],
             webhook_secret=env("WEBHOOK_SECRET", ""),
@@ -59,10 +92,10 @@ class Settings:
             product_name=env("PRODUCT_NAME", "SoruPilot"),
             bot_username=env("BOT_USERNAME", "").lstrip("@"),
             telegram_mode=env("TELEGRAM_MODE", "webhook").lower(),
-            llm_provider=env("LLM_PROVIDER", "anthropic").lower(),
+            llm_provider=env("LLM_PROVIDER", "echo" if stage else "anthropic").lower(),
             llm_api_key=env("LLM_API_KEY", ""),
             llm_model=env("LLM_MODEL", "claude-haiku-5-5"),
-            trendyol_base_url=env("TRENDYOL_BASE_URL", "https://apigw.trendyol.com").rstrip("/"),
+            trendyol_base_url=trendyol_base_url,
             integrator_name=env("INTEGRATOR_NAME", "SiyahKare"),
             poll_interval=int(env("POLL_INTERVAL", "120")),
             trial_days=int(env("TRIAL_DAYS", "7")),
@@ -73,12 +106,24 @@ class Settings:
             contact_email=env("CONTACT_EMAIL", ""),
             support_username=env("SUPPORT_USERNAME", "SiyahKare").lstrip("@"),
             admin_ids=frozenset(int(x) for x in env("ADMIN_IDS", "").replace(" ", "").split(",") if x),
-            db_path=env("DB_PATH", "data/sorupilot.sqlite3"),
+            db_path=env("DB_PATH", STAGE_DB_PATH if stage else PROD_DB_PATH),
+            trendyol_environment=environment,
+            trendyol_stage_question_id=stage_question_id_from_env() if stage else None,
         )
         settings.check()
         return settings
 
     def check(self) -> None:
+        _check_trendyol_target(self.trendyol_environment, self.trendyol_base_url)
+        if self.trendyol_environment == "stage":
+            if (type(self.trendyol_stage_question_id) is not int
+                    or not 0 < self.trendyol_stage_question_id <= 2**63 - 1):
+                raise ConfigError("TRENDYOL_STAGE_QUESTION_ID pozitif bir test sorusu ID'si olmalı")
+            if self.llm_provider != "echo" or self.stars_price != 0 or self.payment_text.strip():
+                raise ConfigError("Stage için LLM_PROVIDER=echo, STARS_PRICE=0 ve boş PAYMENT_TEXT gerekir")
+            if (not self.db_path.strip() or
+                    Path(self.db_path).resolve() == Path(PROD_DB_PATH).resolve()):
+                raise ConfigError("Stage için ayrı bir DB_PATH kullanın")
         if self.telegram_mode not in ("webhook", "polling"):
             raise ConfigError("TELEGRAM_MODE webhook ya da polling olmalı")
         if self.telegram_mode == "webhook" and (

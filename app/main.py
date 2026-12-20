@@ -94,6 +94,8 @@ async def _telegram_loop(service: SoruPilot, api) -> None:
 def create_app(settings: Settings | None = None, store: Store | None = None, api=None, llm=None,
                trendyol_factory=None, background: bool = True) -> FastAPI:
     settings = settings or Settings.from_env()
+    if settings.trendyol_environment != "production":
+        settings.check()
     store = store or Store(settings.db_path)
     own_api, own_llm = api is None, llm is None
     api = api or BotAPI(settings.bot_token)
@@ -182,8 +184,7 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
     async def update_settings(body: StoreSettings, x_telegram_init_data: str | None = Header(None),
                               authorization: str | None = Header(None)):
         owner_id = owner(x_telegram_init_data, authorization)
-        store.update_settings(owner_id, body.model_dump())
-        return service.view(owner_id)
+        return service.update_settings(owner_id, body.model_dump())
 
     @app.post("/api/active")
     async def set_active(body: Toggle, x_telegram_init_data: str | None = Header(None),
@@ -203,7 +204,13 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
 
     @app.get("/api/questions")
     async def questions(x_telegram_init_data: str | None = Header(None), authorization: str | None = Header(None)):
-        rows = store.recent_questions(owner(x_telegram_init_data, authorization))
+        owner_id = owner(x_telegram_init_data, authorization)
+        stage_id = service.stage_question_id
+        if stage_id is None:
+            rows = store.recent_questions(owner_id)
+        else:
+            row = store.question(owner_id, stage_id)
+            rows = [row] if row else []
         keys = ("id", "text", "product_name", "web_url", "draft", "confident", "note", "status", "final_answer",
                 "error", "created_at")
         return [{**{k: r[k] for k in keys},

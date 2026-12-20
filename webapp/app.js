@@ -211,6 +211,7 @@
       status.append(cell);
     }
     const alerts = [];
+    if (state.approval_required) alerts.push("Trendyol test ortamı · Yalnızca seçili soru işlenir · Satıcı onayı zorunlu.");
     if (!state.connected) alerts.push("Başlamak için Mağaza sekmesinden Trendyol bağlantısını yap.");
     if (state.connected && !state.chat_ready) alerts.push("Onay mesajlarını alabilmek için botla sohbette /start yaz.");
     if (state.last_error) alerts.push(state.last_error);
@@ -225,6 +226,8 @@
     if (!form.dataset.dirty) {
       for (const name of ["store_name", "mode", "rules", "tone", "signature"]) form.elements[name].value = state[name] || "";
     }
+    form.elements.mode.disabled = Boolean(state.approval_required);
+    if (state.approval_required) form.elements.mode.value = "approve";
     $("active-text").textContent = state.active
       ? "Açık: yeni sorular birkaç dakikada bir kontrol ediliyor."
       : "Kapalı: yeni soru taranmıyor.";
@@ -366,7 +369,8 @@
         const box = $("try-result");
         box.hidden = false;
         box.textContent = (res.answer || "(cevap üretilemedi)")
-          + `\n\n${res.confident ? "✅ Otomatik modda kendisi gönderirdi." : "⚠️ Onayına gelirdi."}`
+          + `\n\n${state.approval_required ? "Test ortamında satıcı onayı gerekir."
+            : res.confident ? "✅ Otomatik modda kendisi gönderirdi." : "⚠️ Onayına gelirdi."}`
           + (res.note ? `\nNot: ${res.note}` : "")
           + (f.elements.product_main_id.value && !res.product_found ? "\nÜrün bulunamadı, sadece kurallar kullanıldı." : "");
         if (!state.steps.try) refresh();

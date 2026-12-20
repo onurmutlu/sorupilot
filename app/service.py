@@ -69,7 +69,12 @@ class SoruPilot:
             raise ServiceError("Bu satıcı ID başka bir hesaba bağlı. Destek için bize yaz.", 409)
         client = self._factory(seller_id, api_key, api_secret)
         try:
-            waiting = await client.check()
+            stage_id = self.stage_question_id
+            if stage_id is None:
+                waiting = await client.check()
+            else:
+                question = await client.question_by_id(stage_id)
+                waiting = int(question["status"] == "WAITING_FOR_ANSWER")
         except TrendyolError as exc:
             raise ServiceError(str(exc), 400) from None
         store, _ = self.store.ensure_store(owner_id)
@@ -98,6 +103,24 @@ class SoruPilot:
         self.store.update_store(owner_id, active=int(active), last_error="" if active else store["last_error"])
         return self.view(owner_id)
 
+    @property
+    def approval_required(self) -> bool:
+        return self.settings.trendyol_environment == "stage"
+
+    @property
+    def stage_question_id(self) -> int | None:
+        return self.settings.trendyol_stage_question_id if self.approval_required else None
+
+    def check_question_scope(self, question_id: int) -> None:
+        if self.approval_required and question_id != self.stage_question_id:
+            raise ServiceError("Bu soru, test pilotu için seçilmedi.", 404)
+
+    def update_settings(self, owner_id: int, values: dict) -> dict:
+        if self.approval_required and values.get("mode") == "auto":
+            raise ServiceError("Trendyol test ortamında her cevap için satıcı onayı gerekir.")
+        self.store.update_settings(owner_id, values)
+        return self.view(owner_id)
+
     def view(self, owner_id: int) -> dict:
         store = self.store.store(owner_id)
         if not store:
@@ -109,7 +132,10 @@ class SoruPilot:
             "owner_name": store["owner_name"], "store_name": store["store_name"],
             "connected": bool(store["seller_id"]), "seller_id": store["seller_id"],
             "active": bool(store["active"]), "chat_ready": bool(store["chat_ready"]),
-            "mode": store["mode"], "rules": store["rules"], "tone": store["tone"], "signature": store["signature"],
+            "mode": "approve" if self.approval_required else store["mode"],
+            "approval_required": self.approval_required,
+            "stage_question_id": self.stage_question_id,
+            "rules": store["rules"], "tone": store["tone"], "signature": store["signature"],
             "plan": "paid" if store["paid_until"] > now else ("trial" if store["trial_until"] > now else
                                                                ("expired" if until else "none")),
             "days_left": _days_left(until, now), "price_text": self.settings.price_text,
@@ -145,7 +171,8 @@ class SoruPilot:
         return product
 
     async def draft(self, store: dict, question: dict, product: dict | None) -> Draft:
-        system = assistant.system_prompt(store, self.store.style_examples(store["owner_id"]))
+        examples = [] if self.approval_required else self.store.style_examples(store["owner_id"])
+        system = assistant.system_prompt(store, examples)
         try:
             raw = await self.llm(system, [{"role": "user", "content": assistant.question_message(question, product)}])
         except Exception as exc:  # the model being down must never lose a question
@@ -175,6 +202,8 @@ class SoruPilot:
 
         Never answers anything on Trendyol. Draws on the same encrypted credentials as the trial.
         """
+        if self.approval_required:
+            raise ServiceError("Ortak test mağazasında mağaza geneli rapor kapalıdır.", 403)
         cached = self._reports.get(owner_id)
         if cached and time.time() - cached[0] < REPORT_CACHE:
             return cached[1]
@@ -330,7 +359,14 @@ class SoruPilot:
             client = self.client_for(store)
             self.store.update_store(owner_id, last_poll=int(time.time()))
             try:
-                waiting = await client.waiting_questions()
+                stage_id = self.stage_question_id
+                if stage_id is None:
+                    waiting = await client.waiting_questions()
+                elif self.store.question(owner_id, stage_id):
+                    waiting = []
+                else:
+                    question = await client.question_by_id(stage_id)
+                    waiting = [question] if question["status"] == "WAITING_FOR_ANSWER" else []
             except TrendyolError as exc:
                 await self._poll_failed(store, exc)
                 return 0
@@ -346,7 +382,8 @@ class SoruPilot:
 
     async def _reconcile_publications(self, store: dict, client: TrendyolClient) -> bool:
         owner_id, seller_id = store["owner_id"], store["seller_id"]
-        for q in self.store.submitted_questions(owner_id, seller_id, PUBLICATION_CHECKS_PER_CYCLE):
+        for q in self.store.submitted_questions(owner_id, seller_id, PUBLICATION_CHECKS_PER_CYCLE,
+                                                question_id=self.stage_question_id):
             fields = {"publication_checked_at": time.time_ns()}
             try:
                 remote, active_id, rejected_id = await client.question_status(q["id"])
@@ -414,7 +451,7 @@ class SoruPilot:
         owner_id = store["owner_id"]
         product = await self._product(client, question["product_main_id"])
         draft = await self.draft(store, question, product)
-        if store["mode"] == "auto" and draft.confident and draft.answer:
+        if not self.approval_required and store["mode"] == "auto" and draft.confident and draft.answer:
             self.store.add_question(owner_id, question, draft.answer, True, draft.note, "sending")
             try:
                 answer_id = await client.answer(question["id"], draft.answer)
@@ -445,6 +482,7 @@ class SoruPilot:
     # ---------- answering ----------
     async def send_answer(self, owner_id: int, question_id: int, text: str | None = None) -> dict:
         """Submit a reply from Telegram or the panel; a later poll confirms publication."""
+        self.check_question_scope(question_id)
         q = self.store.question(owner_id, question_id)
         if not q:
             raise ServiceError("Soru bulunamadı", 404)
@@ -475,6 +513,7 @@ class SoruPilot:
         return self.store.question(owner_id, question_id)
 
     async def skip(self, owner_id: int, question_id: int) -> dict:
+        self.check_question_scope(question_id)
         if not self.store.claim(owner_id, question_id, "skipped"):
             raise ServiceError("Bu soru zaten işlenmiş.", 409)
         await self._refresh(owner_id, question_id, "⏭ Atlandı (Trendyol panelinden cevaplayabilirsin)")
@@ -543,6 +582,7 @@ class SoruPilot:
         notice = ""
         try:
             question_id = int(raw_id)
+            self.check_question_scope(question_id)
             if action == "ok":
                 await self.send_answer(owner_id, question_id)
                 notice = "Gönderildi · Trendyol yayın onayı bekleniyor"
