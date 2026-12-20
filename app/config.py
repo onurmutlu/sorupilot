@@ -3,7 +3,14 @@ from __future__ import annotations
 
 import os
 import re
+from pathlib import Path
 from dataclasses import dataclass
+
+
+PROD_TRENDYOL_URL = "https://apigw.trendyol.com"
+STAGE_TRENDYOL_URL = "https://stageapigw.trendyol.com"
+PROD_DB_PATH = "data/sorupilot.sqlite3"
+STAGE_DB_PATH = "data/stage/sorupilot-stage.sqlite3"
 
 
 class ConfigError(ValueError):
@@ -30,7 +37,7 @@ class Settings:
     llm_api_key: str = ""
     llm_model: str = "claude-haiku-5-5"
     # Trendyol
-    trendyol_base_url: str = "https://apigw.trendyol.com"
+    trendyol_base_url: str = PROD_TRENDYOL_URL
     integrator_name: str = "SiyahKare"        # User-Agent: "{sellerId} - {integrator_name}"
     poll_interval: int = 120                  # seconds between question checks per store
     # plans: Telegram Stars monthly subscription (automatic) and/or IBAN by hand, extended with /uzat
@@ -42,8 +49,9 @@ class Settings:
     contact_email: str = ""
     support_username: str = "SiyahKare"       # Telegram username for /paysupport and the site
     admin_ids: frozenset[int] = frozenset()
-    db_path: str = "data/sorupilot.sqlite3"
+    db_path: str = PROD_DB_PATH
     init_data_max_age: int = 86400
+    trendyol_environment: str = "production"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -51,6 +59,8 @@ class Settings:
         if missing:
             raise ConfigError("Eksik ortam değişkeni: " + ", ".join(missing))
         env = os.getenv
+        environment = env("TRENDYOL_ENVIRONMENT", "production").strip().lower()
+        stage = environment == "stage"
         settings = cls(
             bot_token=os.environ["BOT_TOKEN"],
             webhook_secret=env("WEBHOOK_SECRET", ""),
@@ -59,10 +69,10 @@ class Settings:
             product_name=env("PRODUCT_NAME", "SoruPilot"),
             bot_username=env("BOT_USERNAME", "").lstrip("@"),
             telegram_mode=env("TELEGRAM_MODE", "webhook").lower(),
-            llm_provider=env("LLM_PROVIDER", "anthropic").lower(),
+            llm_provider=env("LLM_PROVIDER", "echo" if stage else "anthropic").lower(),
             llm_api_key=env("LLM_API_KEY", ""),
             llm_model=env("LLM_MODEL", "claude-haiku-5-5"),
-            trendyol_base_url=env("TRENDYOL_BASE_URL", "https://apigw.trendyol.com").rstrip("/"),
+            trendyol_base_url=env("TRENDYOL_BASE_URL", STAGE_TRENDYOL_URL if stage else PROD_TRENDYOL_URL).rstrip("/"),
             integrator_name=env("INTEGRATOR_NAME", "SiyahKare"),
             poll_interval=int(env("POLL_INTERVAL", "120")),
             trial_days=int(env("TRIAL_DAYS", "7")),
@@ -73,12 +83,23 @@ class Settings:
             contact_email=env("CONTACT_EMAIL", ""),
             support_username=env("SUPPORT_USERNAME", "SiyahKare").lstrip("@"),
             admin_ids=frozenset(int(x) for x in env("ADMIN_IDS", "").replace(" ", "").split(",") if x),
-            db_path=env("DB_PATH", "data/sorupilot.sqlite3"),
+            db_path=env("DB_PATH", STAGE_DB_PATH if stage else PROD_DB_PATH),
+            trendyol_environment=environment,
         )
         settings.check()
         return settings
 
     def check(self) -> None:
+        if self.trendyol_environment not in ("production", "stage"):
+            raise ConfigError("TRENDYOL_ENVIRONMENT production ya da stage olmalı")
+        if self.trendyol_environment == "stage":
+            if self.trendyol_base_url != STAGE_TRENDYOL_URL:
+                raise ConfigError("Stage yalnızca https://stageapigw.trendyol.com kullanabilir")
+            if self.llm_provider != "echo" or self.stars_price != 0 or self.payment_text.strip():
+                raise ConfigError("Stage için LLM_PROVIDER=echo, STARS_PRICE=0 ve boş PAYMENT_TEXT gerekir")
+            if (not self.db_path.strip() or
+                    Path(self.db_path).resolve() == Path(PROD_DB_PATH).resolve()):
+                raise ConfigError("Stage için ayrı bir DB_PATH kullanın")
         if self.telegram_mode not in ("webhook", "polling"):
             raise ConfigError("TELEGRAM_MODE webhook ya da polling olmalı")
         if self.telegram_mode == "webhook" and (

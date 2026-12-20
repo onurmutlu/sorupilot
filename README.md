@@ -96,3 +96,26 @@ edilebilir.
 Trendyol aynı yanıtı reddeder ve soruyu tekrar açarsa satıcı düzenleyip yeniden
 gönderebilir. SoruPilot reddedilen metni otomatik tekrar göndermez. Kimliği
 eşleşmeyen dış yanıtlar ve daha eski, teyitsiz kayıtlar yayın sayısına eklenmez.
+
+### Gerçek Trendyol test ortamı
+
+Trendyol'dan yetkili test hesabı ve ağ çıkış IP izni almadan bu adımı başlatmayın.
+Yeni bir çalışma dizini ve ayrı test botu, şifreleme anahtarı ve boş SQLite
+dosyası kullanın. Canlı mağaza anahtarlarını veya mevcut veritabanını kopyalamayın.
+
+```dotenv
+TRENDYOL_ENVIRONMENT=stage
+TRENDYOL_BASE_URL=https://stageapigw.trendyol.com
+LLM_PROVIDER=echo
+STARS_PRICE=0
+PAYMENT_TEXT=
+DB_PATH=data/stage/sorupilot-stage.sqlite3
+```
+
+Stage modunda canlı Trendyol adresi, harici LLM, tahsilat ayarları ve varsayılan
+üretim veritabanı yolu uygulama açılmadan reddedilir. Bu mod gerçek Telegram test
+botunu kullanabilir; yalnızca yetkili test mağazasıyla ve sentetik soru ile deneyin.
+Düzenle/onayla, “Gönderildi” durumunu doğrula, ardından eşleşen yayın teyidini
+kontrol et. Mod kapalıysa mevcut üretim varsayılanları değişmez.
+
+[Trendyol test hesabı ve IP izni](https://developers.trendyol.com/v2.0/docs/3-prod-stage-environments-1)

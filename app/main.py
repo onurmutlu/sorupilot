@@ -94,6 +94,8 @@ async def _telegram_loop(service: SoruPilot, api) -> None:
 def create_app(settings: Settings | None = None, store: Store | None = None, api=None, llm=None,
                trendyol_factory=None, background: bool = True) -> FastAPI:
     settings = settings or Settings.from_env()
+    if settings.trendyol_environment != "production":
+        settings.check()
     store = store or Store(settings.db_path)
     own_api, own_llm = api is None, llm is None
     api = api or BotAPI(settings.bot_token)
