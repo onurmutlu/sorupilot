@@ -49,6 +49,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("init", "stats", "scan", "draft", "review"):
         sub.add_parser(name)
+    sub.add_parser("import").add_argument("path")
     sub.add_parser("export").add_argument("--format", choices=["csv"], default="csv")
     args = parser.parse_args()
     if args.command in ("scan", "draft", "review"):
@@ -56,6 +57,10 @@ def main():
     with connect(args.db) as db:
         if args.command == "init":
             print("Lead database initialized")
+        elif args.command == "import":
+            from .discovery import import_snapshot
+            imported, skipped = import_snapshot(db, args.path, score)
+            print(f"Imported: {imported}, skipped: {skipped}")
         elif args.command == "stats":
             for status, count in db.execute("SELECT status, COUNT(*) FROM stores WHERE status != 'do_not_contact' GROUP BY status"):
                 print(f"{status}: {count}")
@@ -67,3 +72,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
