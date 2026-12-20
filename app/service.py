@@ -11,6 +11,7 @@ import httpx
 from . import assistant, retrieval, report as qa_report
 from .assistant import Draft
 from .quality import assess
+from .llm import MeteredText
 from .crypto import Vault
 from .store import Store
 from .telegram import TelegramError
@@ -157,6 +158,11 @@ class SoruPilot:
         except Exception as exc:  # the model being down must never lose a question
             log.warning("AI taslak üretemedi: %s", exc)
             return Draft("", False, "Yapay zekâ şu an cevap üretemedi, elle yazman gerekiyor.")
+        if isinstance(raw, MeteredText):
+            try:
+                self.store.record_ai_usage(store["owner_id"], raw.provider, raw.model, raw.input_tokens, raw.output_tokens)
+            except Exception:
+                log.exception("AI kullanım kaydı yazılamadı")
         draft = assistant.parse(raw)
         if knowledge and draft.confident:
             return Draft(draft.answer, False, "Bilgi bankası kullanıldı; satıcı onayı gerekli.")
