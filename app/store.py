@@ -137,6 +137,12 @@ class Store:
     def stores(self) -> list[dict]:
         return self._all("SELECT * FROM stores ORDER BY created_at")
 
+    def admin_metrics(self, now: int) -> dict:
+        accounts = self._one("SELECT COUNT(*) AS total, COUNT(CASE WHEN seller_id != '' THEN 1 END) AS connected, COUNT(CASE WHEN active=1 AND seller_id != '' AND MAX(trial_until, paid_until)>? THEN 1 END) AS active, COUNT(CASE WHEN paid_until>? THEN 1 END) AS paid, COUNT(CASE WHEN trial_until>? AND paid_until<=? THEN 1 END) AS trial FROM stores", (now, now, now, now))
+        payments = self._all("SELECT currency, SUM(amount) AS gross, SUM(CASE WHEN refunded=1 THEN amount ELSE 0 END) AS refunded FROM payments WHERE created_at>=? GROUP BY currency", (now-30*86400,))
+        questions = self._all("SELECT status, COUNT(*) AS count FROM questions WHERE created_at>=? GROUP BY status", (now-30*86400,))
+        return {"accounts": accounts, "payments": payments, "questions": questions, "period_days": 30}
+
     def pollable(self, now: int) -> list[dict]:
         return self._all("SELECT * FROM stores WHERE active = 1 AND seller_id != '' "
                          "AND (trial_until > ? OR paid_until > ?)", (now, now))
