@@ -186,6 +186,23 @@
     terms.href = "/sartlar"; terms.target = "_blank";
     help.append("Ödeme sorunu: ", a, " · ", terms);
     plan.append(help);
+    if (state.is_admin) {
+      const admin = el("button", "ghost", "SiyahKare · Yönetici metrikleri");
+      admin.onclick = () => busy(admin, async () => {
+        const data = await api("/api/admin/metrics");
+        const panel = el("div", "card");
+        panel.append(el("h3", "", "SaaS Control Center"));
+        for (const [key, label] of [["total","Toplam hesap"],["connected","Bağlı mağaza"],["active","Aktif tarama"],["paid","Ücretli"],["trial","Deneme"]]) {
+          panel.append(el("p", "", label + ": " + data.accounts[key]));
+        }
+        panel.append(el("h4", "", "Son 30 gün · Ödemeler"));
+        for (const p of data.payments) panel.append(el("p", "", p.currency + ": " + p.gross + " brüt / " + p.refunded + " iade"));
+        panel.append(el("h4", "", "Son 30 gün · Sorular"));
+        for (const q of data.questions) panel.append(el("p", "", (STATUS[q.status] || q.status) + ": " + q.count));
+        admin.replaceWith(panel);
+      });
+      plan.append(admin);
+    }
   }
 
   async function subscribe() {
