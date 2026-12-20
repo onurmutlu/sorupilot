@@ -37,7 +37,7 @@ Example (synthetic data):
 ]
 ```
 
-Use only verified business-level observations obtained through permitted access. Never infer unanswered counts from absence in public pages; unknown counts are not supported by this importer. No customer question text is imported. Imports are transactional, limited to 300 observations per file (not a live daily request limit), and skip stale or repeated timestamps, rejected stores and opted-out store URLs. Store URL identity is normalized for host and query strings; slug aliases are not yet reconciled. Ten local unit tests cover scoring, deduplication, opt-out, rollback, foreign URLs, the CRM funnel and stale-draft invalidation. Live integration and verification remain pending.
+Use only verified business-level observations obtained through permitted access. Never infer unanswered counts from absence in public pages; unknown counts are not supported by this importer. No customer question text is imported. Imports are transactional, limited to 300 observations per file (not a live daily request limit), and skip stale or repeated timestamps, rejected stores and opted-out store URLs. Store URL identity is normalized for host and query strings; numeric `-m-<sellerId>` suffix aliases are reconciled on import; other URL variants remain unresolved. Ten local unit tests cover scoring, deduplication, opt-out, rollback, foreign URLs, the CRM funnel and stale-draft invalidation. Live integration and verification remain pending.
 
 
 ## Local review and CRM
@@ -85,6 +85,33 @@ The daily command is network-free, uses Europe/Istanbul calendar days, ranks ver
 
 Schedule the command externally only if desired, for example with cron and a fixed absolute database path. No external scheduler is installed.
 
-The handoff is a versioned full JSON snapshot with SHA-256 lead IDs derived from canonical store URLs, aggregate evidence, funnel status, and a suppression list (IDs only). A downstream Growth Engine importer must upsert IDs, remove/suppress tombstoned leads, and must not contact prospects automatically. URL slug aliases are not yet reconciled, and the Growth Engine consumer itself is not implemented or verified. Store the JSON privately.
+The handoff is a versioned full JSON snapshot with SHA-256 lead IDs derived from canonical store URLs, aggregate evidence, funnel status, and a suppression list (IDs only). A downstream Growth Engine importer must upsert IDs, remove/suppress tombstoned leads, and must not contact prospects automatically. Numeric merchant suffix aliases are reconciled on import; unknown URL formats remain unresolved, and the Growth Engine consumer itself is not implemented or verified. Store the JSON privately.
 
 CI runs network-free lead-agent unit tests on changes. Local tests: 19 passing. Live Trendyol discovery remains disabled pending access and visibility verification; no production configuration or paid service is activated by this release.
+
+## Seller-authorized audit pilot
+
+The official Trendyol question filter is seller-scoped and requires authentication: https://developers.trendyol.com/reference/getquestionfilter . Do not treat it as a public prospect discovery API. Obtain seller permission and a complete status export for a declared scope; the following offline importer does not fetch data or verify permission itself.
+
+```sh
+python -m agent audit-import authorized-status-export.json --seller-authorized
+python -m agent daily
+python -m agent queue
+```
+
+Custom normalized JSON format (synthetic example, not a direct official API response):
+
+```json
+{
+  "name": "Synthetic demo",
+  "store_url": "https://www.trendyol.com/magaza/synthetic-demo",
+  "observed_at": "2025-01-01T00:00:00Z",
+  "complete_for_scope": true,
+  "questions": [
+    {"id": 1, "status": "ANSWERED"},
+    {"id": 2, "status": "WAITING_FOR_ANSWER"}
+  ]
+}
+```
+
+Only ANSWERED and WAITING_FOR_ANSWER enter the aggregate; REJECTED and REPORTED are excluded. A unique question identifier is required for deduplication and is discarded along with any customer text. Only the aggregate snapshot and source label persist. The operator must confirm authorization and completeness; the importer does not authenticate the export, independently validate scope or calculate response delays. Never use a filtered or partial export as total question evidence. Existing numeric seller suffix aliases preserve CRM identity and suppression. Pre-existing ambiguous duplicates fail closed during import and require manual resolution. Tests: 24 local passing; the previous PR revision passed both GitHub CI workflows. Synthetic end-to-end CLI audit, queue, review and handoff verified without external calls.
