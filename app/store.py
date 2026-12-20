@@ -218,6 +218,9 @@ class Store:
                          (owner_id, since))
         return {r["counted_status"]: r["n"] for r in rows}
 
+    def intent_questions(self, owner_id: int, since: int, limit: int = 5001) -> list[dict]:
+        return self._all("SELECT text FROM questions WHERE owner_id = ? AND created_at >= ? ORDER BY created_at DESC, id DESC LIMIT ?", (owner_id, since, limit))
+
     def product_stats(self, owner_id: int, since: int, limit: int = 20) -> list[dict]:
         """Product-level question volume and outcomes, scoped to one seller."""
         return self._all(
