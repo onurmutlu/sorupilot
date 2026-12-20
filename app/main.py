@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import initdata, webauth, assistant, retrieval
+from . import initdata, webauth, assistant, retrieval, intents
 from .config import Settings
 from .crypto import Vault
 from .llm import make_llm
@@ -260,6 +260,15 @@ def create_app(settings: Settings | None = None, store: Store | None = None, api
                        "answer_rate": round(answered / questions * 100, 1) if questions else 0},
             "daily": series,
         }
+
+    @app.get("/api/analytics/intents")
+    async def analytics_intents(days: int = 30, x_telegram_init_data: str | None = Header(None),
+                                authorization: str | None = Header(None)):
+        if days not in (7, 14, 30, 90):
+            raise HTTPException(400, "Geçersiz dönem.")
+        owner_id = owner(x_telegram_init_data, authorization)
+        rows = store.intent_questions(owner_id, int(time.time()) - days * 86400)
+        return {**intents.summarize(rows[:5000]), "period_days": days, "truncated": len(rows) > 5000}
 
     @app.get("/api/analytics/products")
     async def analytics_products(days: int = 30, x_telegram_init_data: str | None = Header(None),
