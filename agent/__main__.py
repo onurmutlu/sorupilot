@@ -66,6 +66,9 @@ def main():
     status.add_argument("store_id", type=int)
     status.add_argument("target", choices=STATUSES)
     sub.add_parser("import").add_argument("path")
+    audit=sub.add_parser("audit-import")
+    audit.add_argument("path")
+    audit.add_argument("--seller-authorized",action="store_true")
     sub.add_parser("export").add_argument("--format", choices=["csv"], default="csv")
     args = parser.parse_args()
     if args.command == "scan":
@@ -73,6 +76,13 @@ def main():
     with connect(args.db) as db:
         if args.command == "init":
             print("Lead database initialized")
+        elif args.command == "audit-import":
+            from .audit import import_audit
+            try:
+                imported,skipped=import_audit(db,args.path,score,args.seller_authorized)
+                print(f"Imported: {imported}, skipped: {skipped}")
+            except (ValueError,KeyError,TypeError) as exc:
+                parser.exit(2,"Invalid or unauthorized audit export\n")
         elif args.command == "import":
             from .discovery import import_snapshot
             imported, skipped = import_snapshot(db, args.path, score)
