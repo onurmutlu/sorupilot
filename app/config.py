@@ -48,6 +48,7 @@ class Settings:
     admin_ids: frozenset[int] = frozenset()
     db_path: str = "data/sorupilot.sqlite3"
     init_data_max_age: int = 86400
+    ai_pricing_json: str = "{}"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -81,6 +82,7 @@ class Settings:
             contact_email=env("CONTACT_EMAIL", ""),
             support_username=env("SUPPORT_USERNAME", "SiyahKare").lstrip("@"),
             admin_ids=frozenset(int(x) for x in env("ADMIN_IDS", "").replace(" ", "").split(",") if x),
+            ai_pricing_json=env("AI_PRICING_JSON", "{}"),
             db_path=env("DB_PATH", "data/sorupilot.sqlite3"),
         )
         settings.check()

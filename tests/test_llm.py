@@ -165,3 +165,13 @@ def test_env_unknown_provider(env):
     env.setenv("LLM_PROVIDER", "gemini")
     with pytest.raises(ConfigError, match="LLM_PROVIDER"):
         Settings.from_env()
+
+
+def test_groq_usage_is_metered():
+    def handler(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": REPLY}}],
+                                         "usage": {"prompt_tokens": 900, "completion_tokens": 120}})
+
+    out = run(GroqLLM("k", "openai/gpt-oss-120b", client=mock_client(handler))("S", [{"role": "user", "content": "Q"}]))
+    assert out.provider == "groq" and out.model == "openai/gpt-oss-120b"
+    assert (out.input_tokens, out.output_tokens) == (900, 120)

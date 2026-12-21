@@ -166,6 +166,18 @@
       }
       plan.append(el("b", "small", "Ödemeler"), list);
     }
+    const history = el("button", "ghost", "Abonelik detayları ve ödeme geçmişi");
+    history.onclick = () => busy(history, async () => {
+      const data = await api("/api/billing");
+      const details = el("div", "card");
+      const date = value => value ? new Date(value * 1000).toLocaleString("tr-TR") : "—";
+      details.append(el("p", "", "Ücretli erişim bitişi: " + date(data.paid_until)),
+        el("p", "", "Deneme bitişi: " + date(data.trial_until)));
+      for (const p of data.payments) details.append(el("p", "small", date(p.created_at) + " · " + p.amount + " " + p.currency + (p.refunded ? " · İade" : "")));
+      if (!data.payments.length) details.append(el("p", "muted", "Ödeme kaydı yok."));
+      history.replaceWith(details);
+    });
+    plan.append(history);
     const support = state.support_username || "SiyahKare";
     const help = el("p", "muted small");
     const a = el("a", "", `@${support}`);
@@ -174,6 +186,23 @@
     terms.href = "/sartlar"; terms.target = "_blank";
     help.append("Ödeme sorunu: ", a, " · ", terms);
     plan.append(help);
+    if (state.is_admin) {
+      const admin = el("button", "ghost", "SiyahKare · Yönetici metrikleri");
+      admin.onclick = () => busy(admin, async () => {
+        const data = await api("/api/admin/metrics");
+        const panel = el("div", "card");
+        panel.append(el("h3", "", "SaaS Control Center"));
+        for (const [key, label] of [["total","Toplam hesap"],["connected","Bağlı mağaza"],["active","Aktif tarama"],["paid","Ücretli"],["trial","Deneme"]]) {
+          panel.append(el("p", "", label + ": " + data.accounts[key]));
+        }
+        panel.append(el("h4", "", "Son 30 gün · Ödemeler"));
+        for (const p of data.payments) panel.append(el("p", "", p.currency + ": " + p.gross + " brüt / " + p.refunded + " iade"));
+        panel.append(el("h4", "", "Son 30 gün · Sorular"));
+        for (const q of data.questions) panel.append(el("p", "", (STATUS[q.status] || q.status) + ": " + q.count));
+        admin.replaceWith(panel);
+      });
+      plan.append(admin);
+    }
   }
 
   async function subscribe() {
@@ -271,7 +300,22 @@
             await api(`/api/questions/${q.id}/send`, { method: "POST", body: JSON.stringify({ text: area.value }) });
             toast("Gönderildi. Trendyol yayın onayı bekleniyor."); loadQuestions();
           });
-          actions.replaceWith(area, save);
+          const templates = el("select");
+          const first = el("option", "", "Hazır cevap seç…"); first.value = ""; templates.append(first);
+          Promise.all([api("/api/templates"), api("/api/templates/suggest?question_id=" + encodeURIComponent(q.id))]).then(([all, suggested]) => {
+            const recommended = new Set(suggested.map(r => r.title));
+            const rows = [...suggested, ...all.filter(r => !recommended.has(r.title))];
+            rows.forEach((r, i) => { const option = el("option", "", (recommended.has(r.title) ? "Önerilen · " : "") + r.title); option.value = String(i + 1); templates.append(option); });
+            templates.onchange = () => { if (templates.value) area.value = rows[Number(templates.value) - 1].answer; };
+          }).catch(err => toast(err.message));
+          const remember = el("button", "ghost", "Şablon olarak kaydet");
+          remember.onclick = () => busy(remember, async () => {
+            const title = window.prompt("Şablon adı");
+            if (!title) return;
+            await api("/api/templates", {method: "PUT", body: JSON.stringify({title, answer: area.value})});
+            toast("Şablon kaydedildi.");
+          });
+          actions.replaceWith(templates, area, remember, save);
           area.focus();
         };
         const skip = el("button", "", "Atla");
@@ -294,14 +338,126 @@
     try { renderQuestions(await api("/api/questions")); } catch (err) { toast(err.message); }
   }
 
+  let analyticsRequest = 0;
+  async function loadAnalytics() {
+    const request = ++analyticsRequest;
+    const days = $("analytics-days").value;
+    const summary = $("analytics-summary"), daily = $("analytics-daily"), products = $("analytics-products");
+    summary.textContent = "Yükleniyor…";
+    daily.replaceChildren(); products.replaceChildren();
+    try {
+      const [data, productData, intentData, weekly, usage] = await Promise.all([
+        api("/api/analytics?days=" + days), api("/api/analytics/products?days=" + days), api("/api/analytics/intents?days=" + days), api("/api/analytics/weekly"), api("/api/analytics/ai-usage?days=" + days)
+      ]);
+      if (request !== analyticsRequest) return;
+      summary.replaceChildren();
+      const totals = data.totals;
+      for (const [label, value] of [["Soru", totals.questions], ["Cevaplanan", totals.answered],
+        ["Bekleyen", totals.pending], ["Hata", totals.failed], ["Cevap oranı", totals.answer_rate + "%"]]) {
+        const row = el("div", "row between");
+        row.append(el("span", "", label), el("b", "", String(value)));
+        summary.append(row);
+      }
+      summary.append(el("h3", "", "AI kullanımı"));
+      for (const model of usage.models) {
+        summary.append(el("p", "", model.provider + " / " + model.model + ": " + model.calls + " çağrı · " + (model.input_tokens ?? "—") + " giriş / " + (model.output_tokens ?? "—") + " çıkış token"));
+        if (model.measured_calls !== model.calls) summary.append(el("p", "muted small", "Bazı çağrılarda token bilgisi eksik."));
+      }
+      if (!usage.models.length) summary.append(el("p", "muted small", "Ölçülmüş kullanım yok."));
+      summary.append(el("p", "muted small", usage.cost_usd == null ? "USD maliyeti için fiyat veya kullanım bilgisi eksik." : "Tahmini API maliyeti: $" + usage.cost_usd));
+      summary.append(el("h3", "", "Haftalık performans"));
+      summary.append(el("p", "", "Son 7 gün: " + weekly.current.questions + " soru · Önceki 7 gün: " + weekly.previous.questions));
+      summary.append(el("p", "", "Soru farkı: " + weekly.question_delta + " · Cevap oranı: %" + weekly.answer_rate));
+      summary.append(el("p", "muted small", weekly.note));
+      summary.append(el("h3", "", "Müşteri talep kategorileri"));
+      const labels = {shipping:"Kargo", returns:"İade", size:"Beden", stock:"Stok", price:"Fiyat", warranty:"Garanti", product:"Ürün", other:"Diğer"};
+      for (const [key, count] of Object.entries(intentData.counts).sort((a,b) => b[1]-a[1])) {
+        if (!count) continue;
+        const row = el("div", "row between");
+        row.append(el("span", "", labels[key] || key), el("b", "", String(count)));
+        summary.append(row);
+      }
+      summary.append(el("p", "muted small", "Bir soru birden fazla kategoriye girebilir." + (intentData.truncated ? " Son 5000 soru analiz edildi." : "")));
+      const max = Math.max(1, ...data.daily.map(r => r.questions));
+      for (const r of data.daily) {
+        const row = el("div", "analytics-row");
+        const bar = el("progress"); bar.max = max; bar.value = r.questions;
+        bar.setAttribute("aria-label", r.day + ": " + r.questions + " soru");
+        row.append(el("span", "small", r.day), bar, el("b", "", String(r.questions)));
+        daily.append(row);
+      }
+      if (!data.daily.length) daily.append(el("p", "muted", "Bu dönemde soru yok."));
+      for (const r of productData.products) {
+        const item = el("div", "q");
+        item.append(el("b", "", r.product), el("p", "muted small",
+          r.questions + " soru · " + r.answered + " cevap · " + r.pending + " bekleyen"));
+        products.append(item);
+      }
+      if (!productData.products.length) products.append(el("p", "muted", "Ürün verisi yok."));
+    } catch (err) {
+      if (request === analyticsRequest) summary.textContent = err.message;
+    }
+  }
+
+  async function exportQuestions() {
+    const response = await fetch("/api/questions/export.csv", {headers: authHeaders(), cache: "no-store"});
+    if (!response.ok) throw new Error("Rapor indirilemedi. Oturumunu kontrol et.");
+    const url = URL.createObjectURL(await response.blob());
+    const link = el("a"); link.href = url; link.download = "sorupilot-questions.csv";
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  async function loadKnowledge() {
+    const list = $("knowledge-list");
+    try {
+      const rows = await api("/api/knowledge");
+      list.replaceChildren();
+      if (!rows.length) list.append(el("p", "muted", "Henüz bilgi kaydı yok."));
+      for (const row of rows) {
+        const card = el("div", "card");
+        const edit = el("button", "ghost", "Düzenle");
+        edit.onclick = () => {
+          const form = $("knowledge-form");
+          form.elements.title.value = row.title;
+          form.elements.facts.value = row.facts;
+          form.elements.title.focus();
+        };
+        const remove = el("button", "ghost danger", "Sil");
+        remove.onclick = () => busy(remove, async () => {
+          if (!window.confirm("Bilgi kaydı silinsin mi?")) return;
+          await api("/api/knowledge?title=" + encodeURIComponent(row.title), {method:"DELETE"});
+          await loadKnowledge();
+        });
+        card.append(el("h3", "", row.title), el("p", "", row.facts), edit, remove);
+        list.append(card);
+      }
+    } catch (err) { list.textContent = err.message; }
+  }
+
   function show(view) {
-    for (const name of ["questions", "setup", "try", "plan"]) $(`view-${name}`).hidden = name !== view;
+    for (const name of ["questions", "analytics", "knowledge", "setup", "try", "plan"]) $(`view-${name}`).hidden = name !== view;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === view));
     if (view === "questions") loadQuestions();
+    if (view === "analytics") loadAnalytics();
+    if (view === "knowledge") loadKnowledge();
   }
 
   // ---------------------------------------------------------------- actions
   function bind() {
+    $("knowledge-form").onsubmit = event => {
+      event.preventDefault();
+      const form = event.target;
+      busy(form.querySelector("button[type=submit]"), async () => {
+        await api("/api/knowledge", {method:"PUT", body:JSON.stringify({title:form.elements.title.value, facts:form.elements.facts.value})});
+        form.reset();
+        await loadKnowledge();
+        toast("Bilgi kaydedildi.");
+      });
+    };
+    $("analytics-days").onchange = loadAnalytics;
+    $("analytics-refresh").onclick = loadAnalytics;
+    $("analytics-export").onclick = (e) => busy(e.target, exportQuestions);
     document.querySelectorAll(".tab").forEach((tab) => { tab.onclick = () => show(tab.dataset.tab); });
 
     $("connect-form").onsubmit = (event) => {
@@ -369,6 +525,10 @@
           + `\n\n${res.confident ? "✅ Otomatik modda kendisi gönderirdi." : "⚠️ Onayına gelirdi."}`
           + (res.note ? `\nNot: ${res.note}` : "")
           + (f.elements.product_main_id.value && !res.product_found ? "\nÜrün bulunamadı, sadece kurallar kullanıldı." : "");
+        if (res.quality) {
+          box.append(el("p", "small", "Kural bazlı kalite puanı: " + res.quality.score + "/100"));
+          box.append(el("p", "muted small", "Bu puan doğruluk garantisi değildir."));
+        }
         if (!state.steps.try) refresh();
       });
     };

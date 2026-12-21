@@ -12,6 +12,17 @@ import httpx
 log = logging.getLogger("sorupilot.llm")
 
 
+class MeteredText(str):
+    def __new__(cls, text, provider, model, usage, input_key, output_key):
+        obj = super().__new__(cls, text)
+        obj.provider, obj.model = provider, model
+        def count(key):
+            value = usage.get(key)
+            return value if type(value) is int and value >= 0 else None
+        obj.input_tokens, obj.output_tokens = count(input_key), count(output_key)
+        return obj
+
+
 class LLMError(Exception):
     def __init__(self, message: str, retryable: bool = False):
         super().__init__(message)
@@ -36,7 +47,7 @@ class AnthropicLLM:
             retryable = response.status_code in (429, 529) or response.status_code >= 500
             raise LLMError(f"anthropic {response.status_code}", retryable=retryable)
         data = response.json()
-        return "".join(part.get("text", "") for part in data.get("content", []) if part.get("type") == "text")
+        return MeteredText("".join(part.get("text", "") for part in data.get("content", []) if part.get("type") == "text"), "anthropic", self.model, data.get("usage") or {}, "input_tokens", "output_tokens")
 
     async def close(self):
         await self.client.aclose()
@@ -68,7 +79,9 @@ class OpenAICompatibleLLM:
             # 429: rate limit; 498: Groq flex capacity; 5xx: provider trouble. Worth trying another provider.
             retryable = response.status_code in (429, 498) or response.status_code >= 500
             raise LLMError(f"{self.name} {response.status_code}", retryable=retryable)
-        return response.json()["choices"][0]["message"].get("content") or ""
+        data = response.json()
+        return MeteredText(data["choices"][0]["message"].get("content") or "", self.name, self.model,
+                           data.get("usage") or {}, "prompt_tokens", "completion_tokens")
 
     async def close(self):
         await self.client.aclose()

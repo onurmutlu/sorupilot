@@ -56,6 +56,28 @@ CREATE TABLE IF NOT EXISTS payments (
     refunded        INTEGER NOT NULL DEFAULT 0,
     created_at      INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ai_usage (
+    owner_id INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_usage_owner_time ON ai_usage(owner_id, created_at);
+CREATE TABLE IF NOT EXISTS knowledge_entries (
+    owner_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    facts TEXT NOT NULL,
+    PRIMARY KEY (owner_id, title)
+);
+CREATE TABLE IF NOT EXISTS reply_templates (
+    owner_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (owner_id, title)
+);
 CREATE TABLE IF NOT EXISTS edits (
     owner_id        INTEGER PRIMARY KEY,          -- the question this owner is rewriting right now
     question_id     INTEGER NOT NULL,
@@ -115,6 +137,12 @@ class Store:
     def stores(self) -> list[dict]:
         return self._all("SELECT * FROM stores ORDER BY created_at")
 
+    def admin_metrics(self, now: int) -> dict:
+        accounts = self._one("SELECT COUNT(*) AS total, COUNT(CASE WHEN seller_id != '' THEN 1 END) AS connected, COUNT(CASE WHEN active=1 AND seller_id != '' AND MAX(trial_until, paid_until)>? THEN 1 END) AS active, COUNT(CASE WHEN paid_until>? THEN 1 END) AS paid, COUNT(CASE WHEN trial_until>? AND paid_until<=? THEN 1 END) AS trial FROM stores", (now, now, now, now))
+        payments = self._all("SELECT currency, SUM(amount) AS gross, SUM(CASE WHEN refunded=1 THEN amount ELSE 0 END) AS refunded FROM payments WHERE created_at>=? GROUP BY currency", (now-30*86400,))
+        questions = self._all("SELECT status, COUNT(*) AS count FROM questions WHERE created_at>=? GROUP BY status", (now-30*86400,))
+        return {"accounts": accounts, "payments": payments, "questions": questions, "period_days": 30}
+
     def pollable(self, now: int) -> list[dict]:
         return self._all("SELECT * FROM stores WHERE active = 1 AND seller_id != '' "
                          "AND (trial_until > ? OR paid_until > ?)", (now, now))
@@ -134,6 +162,42 @@ class Store:
 
     def seller_taken(self, seller_id: str, owner_id: int) -> bool:
         return self._one("SELECT 1 FROM stores WHERE seller_id = ? AND owner_id != ?", (seller_id, owner_id)) is not None
+
+    def record_ai_usage(self, owner_id, provider, model, input_tokens, output_tokens):
+        self._run("INSERT INTO ai_usage VALUES (?, ?, ?, ?, ?, ?)", (owner_id, provider, model, input_tokens, output_tokens, int(time.time())))
+
+    def ai_usage(self, owner_id, since):
+        return self._all("SELECT provider, model, COUNT(*) AS calls, COUNT(CASE WHEN input_tokens IS NOT NULL AND output_tokens IS NOT NULL THEN 1 END) AS measured_calls, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens FROM ai_usage WHERE owner_id=? AND created_at>=? GROUP BY provider, model", (owner_id, since))
+
+    def knowledge_entries(self, owner_id: int) -> list[dict]:
+        return self._all("SELECT title, facts FROM knowledge_entries WHERE owner_id = ? ORDER BY title", (owner_id,))
+
+    def save_knowledge(self, owner_id: int, title: str, facts: str) -> bool:
+        with self._lock:
+            existing = self._db.execute("SELECT 1 FROM knowledge_entries WHERE owner_id=? AND title=?", (owner_id, title)).fetchone()
+            count = self._db.execute("SELECT COUNT(*) FROM knowledge_entries WHERE owner_id=?", (owner_id,)).fetchone()[0]
+            if not existing and count >= 100:
+                return False
+            self._db.execute("INSERT INTO knowledge_entries VALUES (?, ?, ?) ON CONFLICT(owner_id,title) DO UPDATE SET facts=excluded.facts", (owner_id,title,facts))
+            return True
+
+    def delete_knowledge(self, owner_id: int, title: str) -> bool:
+        return self._run("DELETE FROM knowledge_entries WHERE owner_id=? AND title=?", (owner_id,title)) > 0
+
+    def reply_templates(self, owner_id: int) -> list[dict]:
+        return self._all("SELECT title, answer, updated_at FROM reply_templates WHERE owner_id = ? ORDER BY title", (owner_id,))
+
+    def save_reply_template(self, owner_id: int, title: str, answer: str) -> bool:
+        with self._lock:
+            existing = self._db.execute("SELECT 1 FROM reply_templates WHERE owner_id = ? AND title = ?", (owner_id, title)).fetchone()
+            count = self._db.execute("SELECT COUNT(*) FROM reply_templates WHERE owner_id = ?", (owner_id,)).fetchone()[0]
+            if not existing and count >= 100:
+                return False
+            self._db.execute("INSERT INTO reply_templates VALUES (?, ?, ?, ?) ON CONFLICT(owner_id, title) DO UPDATE SET answer=excluded.answer, updated_at=excluded.updated_at", (owner_id, title, answer, int(time.time())))
+            return True
+
+    def delete_reply_template(self, owner_id: int, title: str) -> bool:
+        return self._run("DELETE FROM reply_templates WHERE owner_id = ? AND title = ?", (owner_id, title)) > 0
 
     # questions
     def question(self, owner_id: int, question_id: int) -> dict | None:
@@ -196,6 +260,31 @@ class Store:
                          (owner_id, since))
         return {r["counted_status"]: r["n"] for r in rows}
 
+    def intent_questions(self, owner_id: int, since: int, limit: int = 5001) -> list[dict]:
+        return self._all("SELECT text FROM questions WHERE owner_id = ? AND created_at >= ? ORDER BY created_at DESC, id DESC LIMIT ?", (owner_id, since, limit))
+
+    def product_stats(self, owner_id: int, since: int, limit: int = 20) -> list[dict]:
+        """Product-level question volume and outcomes, scoped to one seller."""
+        return self._all(
+            "SELECT COALESCE(NULLIF(product_name, ''), 'Ürün belirtilmemiş') AS product, "
+            "COUNT(*) AS questions, "
+            "SUM(CASE WHEN status IN ('answered', 'auto_answered') THEN 1 ELSE 0 END) AS answered, "
+            "SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending "
+            "FROM questions WHERE owner_id = ? AND created_at >= ? "
+            "GROUP BY COALESCE(NULLIF(product_name, ''), 'Ürün belirtilmemiş') "
+            "ORDER BY questions DESC LIMIT ?", (owner_id, since, limit))
+
+    def daily_stats(self, owner_id: int, since: int, until: int) -> list[dict]:
+        """Daily question and answer counts for one tenant only."""
+        return self._all(
+            "SELECT date(created_at, 'unixepoch') AS day, COUNT(*) AS questions, "
+            "SUM(CASE WHEN status IN ('answered', 'auto_answered') THEN 1 ELSE 0 END) AS answered, "
+            "SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending, "
+            "SUM(CASE WHEN status IN ('error', 'failed') THEN 1 ELSE 0 END) AS failed "
+            "FROM questions WHERE owner_id = ? AND created_at >= ? AND created_at < ? "
+            "GROUP BY date(created_at, 'unixepoch') ORDER BY day",
+            (owner_id, since, until))
+
     def prune(self, before: int) -> int:
         """Delete questions older than `before`, whatever their status (privacy policy: at most 12 months).
 
@@ -210,6 +299,26 @@ class Store:
         return self._run("INSERT OR IGNORE INTO payments (charge_id, owner_id, amount, currency, recurring, "
                          "paid_until, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                          (charge_id, owner_id, amount, currency, int(recurring), paid_until, int(time.time()))) > 0
+
+    def activate_payment(self, charge_id: str, owner_id: int, amount: int, currency: str,
+                         recurring: bool, expiration: int, now: int, period: int) -> int | None:
+        """Atomically record a charge and extend access; duplicate charges do nothing."""
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                store = self._db.execute("SELECT paid_until FROM stores WHERE owner_id = ?", (owner_id,)).fetchone()
+                if store is None or self._db.execute("SELECT 1 FROM payments WHERE charge_id = ?", (charge_id,)).fetchone():
+                    self._db.execute("ROLLBACK")
+                    return None
+                until = expiration or max(now, store["paid_until"]) + period
+                self._db.execute("INSERT INTO payments (charge_id, owner_id, amount, currency, recurring, paid_until, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                 (charge_id, owner_id, amount, currency, int(recurring), until, now))
+                self._db.execute("UPDATE stores SET paid_until = MAX(paid_until, ?), expiry_notified = 0 WHERE owner_id = ?", (until, owner_id))
+                self._db.execute("COMMIT")
+                return until
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
 
     def payment(self, charge_id: str) -> dict | None:
         return self._one("SELECT * FROM payments WHERE charge_id = ?", (charge_id,))
