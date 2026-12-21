@@ -40,7 +40,7 @@ Trendyol sorular için webhook sunmuyor, bu yüzden periyodik tarama yapılıyor
 
 ### Yapay zekâ sağlayıcısı
 
-Varsayılan **Groq** (ücretsiz katman, `llama-3.3-70b-versatile`). [console.groq.com/keys](https://console.groq.com/keys)
+Varsayılan **Groq** (ücretsiz katman, `openai/gpt-oss-120b`; ücretsiz limit dakikada 10, günde 100 istek). [console.groq.com/keys](https://console.groq.com/keys)
 adresinden anahtar al, `GROQ_API_KEY` olarak gir. İstersen [cloud.cerebras.ai](https://cloud.cerebras.ai)'den bir
 anahtar alıp `CEREBRAS_API_KEY` olarak da gir: Groq dakikalık limitine takılır, kapasitesi dolar ya da cevap
 vermezse aynı soru Cerebras'a (`gpt-oss-120b`) sorulur. Ücretli sağlayıcıya dönmek için `LLM_PROVIDER=anthropic`

@@ -79,10 +79,14 @@ class OpenAILLM(OpenAICompatibleLLM):
 
 
 class GroqLLM(OpenAICompatibleLLM):
-    """Groq's free tier: https://console.groq.com"""
+    """Groq's free tier: https://console.groq.com. Its default model (gpt-oss-120b) reasons before answering;
+    the reasoning counts toward the token limit, so it gets more room, thinks briefly and keeps the
+    reasoning out of the reply."""
 
     name = "groq"
     url = "https://api.groq.com/openai/v1/chat/completions"
+    max_tokens = 1500
+    extra = {"reasoning_effort": "low", "include_reasoning": False}
 
 
 class CerebrasLLM(OpenAICompatibleLLM):

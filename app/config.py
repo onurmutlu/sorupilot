@@ -28,7 +28,7 @@ class Settings:
     # AI
     llm_provider: str = "groq"                # groq | cerebras | anthropic | openai | echo (development only)
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     cerebras_api_key: str = ""                # with groq: backup when Groq hits its rate limit
     cerebras_model: str = "gpt-oss-120b"
     llm_api_key: str = ""                     # anthropic | openai
@@ -65,7 +65,7 @@ class Settings:
             telegram_mode=env("TELEGRAM_MODE", "webhook").lower(),
             llm_provider=env("LLM_PROVIDER", "groq").lower(),
             groq_api_key=env("GROQ_API_KEY", ""),
-            groq_model=env("GROQ_MODEL", "") or "llama-3.3-70b-versatile",
+            groq_model=env("GROQ_MODEL", "") or "openai/gpt-oss-120b",
             cerebras_api_key=env("CEREBRAS_API_KEY", ""),
             cerebras_model=env("CEREBRAS_MODEL", "") or "gpt-oss-120b",
             llm_api_key=env("LLM_API_KEY", ""),

@@ -31,16 +31,17 @@ def test_groq_request_shape():
         seen.append(request)
         return ok(request)
 
-    llm = GroqLLM("gsk_test", "llama-3.3-70b-versatile", client=mock_client(handler))
+    llm = GroqLLM("gsk_test", "openai/gpt-oss-120b", client=mock_client(handler))
     out = run(llm("SİSTEM", [{"role": "user", "content": "SORU"}]))
     assert out == REPLY
     req = seen[0]
     assert str(req.url) == "https://api.groq.com/openai/v1/chat/completions"
     assert req.headers["authorization"] == "Bearer gsk_test"
     body = json.loads(req.content)
-    assert body["model"] == "llama-3.3-70b-versatile"
+    assert body["model"] == "openai/gpt-oss-120b"
     assert body["messages"] == [{"role": "system", "content": "SİSTEM"}, {"role": "user", "content": "SORU"}]
-    assert body["max_completion_tokens"] == 600
+    assert body["max_completion_tokens"] == 1500
+    assert body["reasoning_effort"] == "low" and body["include_reasoning"] is False
 
 
 def test_cerebras_request_shape():
@@ -118,7 +119,7 @@ def test_groq_answer_parses_like_before():
 
 def test_make_llm_picks_provider():
     groq_only = make_llm(Settings(**BASE, groq_api_key="g"))
-    assert isinstance(groq_only, GroqLLM) and groq_only.model == "llama-3.3-70b-versatile"
+    assert isinstance(groq_only, GroqLLM) and groq_only.model == "openai/gpt-oss-120b"
     both = make_llm(Settings(**BASE, groq_api_key="g", cerebras_api_key="c"))
     assert isinstance(both, FallbackLLM) and isinstance(both.backup, CerebrasLLM)
     assert both.backup.model == "gpt-oss-120b"
@@ -145,7 +146,7 @@ def test_env_defaults_to_groq(env):
     env.setenv("LLM_MODEL", "claude-haiku-5-5")   # an old value left on the server must not reach Groq
     s = Settings.from_env()
     assert s.llm_provider == "groq" and s.groq_api_key == "g"
-    assert s.groq_model == "llama-3.3-70b-versatile" and s.cerebras_api_key == ""
+    assert s.groq_model == "openai/gpt-oss-120b" and s.cerebras_api_key == ""
 
 
 def test_env_groq_needs_key(env):
