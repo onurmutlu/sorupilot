@@ -26,9 +26,13 @@ class Settings:
     bot_username: str = ""
     telegram_mode: str = "webhook"            # webhook | polling (polling: local runs without a public URL)
     # AI
-    llm_provider: str = "anthropic"           # anthropic | openai | echo (development only)
-    llm_api_key: str = ""
-    llm_model: str = "claude-haiku-5-5"
+    llm_provider: str = "groq"                # groq | cerebras | anthropic | openai | echo (development only)
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    cerebras_api_key: str = ""                # with groq: backup when Groq hits its rate limit
+    cerebras_model: str = "gpt-oss-120b"
+    llm_api_key: str = ""                     # anthropic | openai
+    llm_model: str = "claude-haiku-5-5"       # anthropic | openai
     # Trendyol
     trendyol_base_url: str = "https://apigw.trendyol.com"
     integrator_name: str = "SiyahKare"        # User-Agent: "{sellerId} - {integrator_name}"
@@ -60,7 +64,11 @@ class Settings:
             product_name=env("PRODUCT_NAME", "SoruPilot"),
             bot_username=env("BOT_USERNAME", "").lstrip("@"),
             telegram_mode=env("TELEGRAM_MODE", "webhook").lower(),
-            llm_provider=env("LLM_PROVIDER", "anthropic").lower(),
+            llm_provider=env("LLM_PROVIDER", "groq").lower(),
+            groq_api_key=env("GROQ_API_KEY", ""),
+            groq_model=env("GROQ_MODEL", "") or "openai/gpt-oss-120b",
+            cerebras_api_key=env("CEREBRAS_API_KEY", ""),
+            cerebras_model=env("CEREBRAS_MODEL", "") or "gpt-oss-120b",
             llm_api_key=env("LLM_API_KEY", ""),
             llm_model=env("LLM_MODEL", "claude-haiku-5-5"),
             trendyol_base_url=env("TRENDYOL_BASE_URL", "https://apigw.trendyol.com").rstrip("/"),
@@ -88,9 +96,13 @@ class Settings:
             raise ConfigError("WEBHOOK_SECRET en az 32 karakter olmalı (A-Z, a-z, 0-9, _ ve -)")
         if not self.webapp_url.startswith("https://"):
             raise ConfigError("WEBAPP_URL https:// ile başlamalı (Telegram Mini App şartı)")
-        if self.llm_provider not in ("anthropic", "openai", "echo"):
-            raise ConfigError("LLM_PROVIDER anthropic, openai ya da echo olmalı")
-        if self.llm_provider != "echo" and not self.llm_api_key:
+        if self.llm_provider not in ("groq", "cerebras", "anthropic", "openai", "echo"):
+            raise ConfigError("LLM_PROVIDER groq, cerebras, anthropic, openai ya da echo olmalı")
+        if self.llm_provider == "groq" and not self.groq_api_key:
+            raise ConfigError("GROQ_API_KEY gerekli (ücretsiz: https://console.groq.com/keys)")
+        if self.llm_provider == "cerebras" and not self.cerebras_api_key:
+            raise ConfigError("CEREBRAS_API_KEY gerekli")
+        if self.llm_provider in ("anthropic", "openai") and not self.llm_api_key:
             raise ConfigError("LLM_API_KEY gerekli")
         if not re.fullmatch(r"[A-Za-z0-9]{1,30}", self.integrator_name):
             raise ConfigError("INTEGRATOR_NAME en fazla 30 harf/rakam olmalı (Trendyol User-Agent kuralı)")

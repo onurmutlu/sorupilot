@@ -4,7 +4,7 @@ Trendyol müşteri sorularına yapay zekâ ile cevap taslağı yazar, satıcı T
 
 > Bir [SiyahKare](https://siyahkare.com) ürünü · Durum: geliştiriliyor · [Site](https://sorupilot.siyahkare.com) · [Ürün sayfası](https://siyahkare.com/#/products/sorupilot)
 
-**Akış:** Trendyol'da yeni soru → SoruPilot 2 dakikada bir tarar → ürün bilgisi + mağaza kurallarıyla Claude taslak
+**Akış:** Trendyol'da yeni soru → SoruPilot 2 dakikada bir tarar → ürün bilgisi + mağaza kurallarıyla yapay zekâ (Groq) taslak
 yazar → Telegram'a `✅ Gönder / ✏️ Düzenle / ⏭ Atla` butonlarıyla gelir → onaylanınca Trendyol'da yayınlanır.
 Otomatik modda emin olduğu basit soruları kendisi gönderir; şikâyet/iade/sağlık gibi konular her zaman onaya düşer.
 
@@ -37,6 +37,14 @@ Trendyol sorular için webhook sunmuyor, bu yüzden periyodik tarama yapılıyor
    python -m app.cli setup     # webhook + ödeme güncellemeleri + Panel butonu + komutlar
    ```
 5. Bota `/start` yaz → Paneli aç → Trendyol bilgilerini gir → kuralları yaz.
+
+### Yapay zekâ sağlayıcısı
+
+Varsayılan **Groq** (ücretsiz katman, `openai/gpt-oss-120b`; ücretsiz limit dakikada 10, günde 100 istek). [console.groq.com/keys](https://console.groq.com/keys)
+adresinden anahtar al, `GROQ_API_KEY` olarak gir. İstersen [cloud.cerebras.ai](https://cloud.cerebras.ai)'den bir
+anahtar alıp `CEREBRAS_API_KEY` olarak da gir: Groq dakikalık limitine takılır, kapasitesi dolar ya da cevap
+vermezse aynı soru Cerebras'a (`gpt-oss-120b`) sorulur. Ücretli sağlayıcıya dönmek için `LLM_PROVIDER=anthropic`
+(ya da `openai`) yap, `LLM_API_KEY` ve `LLM_MODEL`'i gir.
 
 ### Kendi bilgisayarında denemek
 
